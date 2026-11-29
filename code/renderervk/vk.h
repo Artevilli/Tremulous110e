@@ -575,6 +575,7 @@ typedef struct {
 
 	uint32_t frame_count;
 	qbool active;
+	qbool fillModeNonSolid;
 	qbool wideLines;
 	qbool samplerAnisotropy;
 	qbool fragmentStores;
