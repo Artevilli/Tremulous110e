@@ -6864,3 +6864,42 @@ FS_LoadLibrary(const qchar *name)
 
   return libHandle;
 }
+
+
+/*
+=================
+FS_VerifyPak
+
+Compared request pak against the names as we built them in FS_ReferencedPakNames()
+CVE-2006-2082
+=================
+*/
+const qbool
+FS_VerifyPak(const qchar *pak)
+{
+  qchar teststring[BIG_INFO_STRING];
+  const searchpath_t *search;
+
+  for(search = fs_searchpaths;search;search = search->next)
+  {
+    if (search->pack)
+    {
+      if (search->pack->exclude)
+      {
+        continue;
+      }
+
+      if ((search->pack->referenced & FS_PURE_REF) || !FS_IsBaseGame(search->pack->pakGamename))
+      {
+        Com_sprintf(teststring, sizeof(teststring), "%s/%s.pk3", search->pack->pakGamename, search->pack->pakBasename);
+
+        if (!Q_stricmp(teststring, pak))
+        {
+          return qtrue;
+        }
+      }
+    }
+  }
+
+  return qfalse;
+}

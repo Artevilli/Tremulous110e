@@ -1621,53 +1621,25 @@ static const qbool
 SV_WriteDownloadToClient(client_t *cl)
 {
   qint curindex;
-  qbool unreferenced = qtrue;
   qchar errorMessage[1024];
-  qchar pakbuf[MAX_QPATH];
-  qchar *pakptr;
-  qint numRefPaks;
   msg_t msg;
   byte msgBuffer[MAX_DOWNLOAD_BLKSIZE * 2 + 8];
 
+  //CVE-2006-2082: validate the download against the list of pak files
+  if (!FS_VerifyPak(cl->downloadName))
+  {
+    //will drop the client and leave it hanging on the other side. good for him
+    SV_DropClient(cl, "illegal download request");
+    return qfalse;
+  }
+
   if (cl->download == FS_INVALID_HANDLE)
   {
-    //chop off filename extension
-    Q_strncpyz(pakbuf, cl->downloadName, sizeof(pakbuf));
-    pakptr = strrchr(pakbuf, '.');
-
-    if (pakptr)
-    {
-      *pakptr = '\0';
-
-      //check for pk3 filename extension
-      if (!Q_stricmp(pakptr + 1, "pk3"))
-      {
-        //check whether the file appears in the list of referenced
-        //paks to prevent downloading of arbitrary files
-        Cmd_TokenizeStringIgnoreQuotes(sv_referencedPakNames->string);
-        numRefPaks = Cmd_Argc();
-
-        for(curindex = 0;curindex < numRefPaks;curindex++)
-        {
-          if (!FS_FilenameCompare(Cmd_Argv(curindex), pakbuf))
-          {
-            unreferenced = qfalse;
-            break;
-          }
-        }
-      }
-    }
-
     //we open the file here
-    if (!(sv_allowDownload->integer & DLF_ENABLE) || (sv_allowDownload->integer & DLF_NO_UDP) || unreferenced || (cl->downloadSize = FS_SV_FOpenFileRead(cl->downloadName, &cl->download)) < 0)
+    if (!(sv_allowDownload->integer & DLF_ENABLE) || (sv_allowDownload->integer & DLF_NO_UDP)|| (cl->downloadSize = FS_SV_FOpenFileRead(cl->downloadName, &cl->download)) < 0)
     {
       //cannot auto-download file
-      if (unreferenced)
-      {
-        Com_Printf("clientDownload: %d: \"%s\" is not referenced and cannot be downloaded.\n", ARRAY_INDEX(svs.clients, cl), cl->downloadName);
-        Com_sprintf(errorMessage, sizeof(errorMessage), "File \"%s\" is not referenced and cannot be downloaded.", cl->downloadName);
-      }
-      else if (!(sv_allowDownload->integer & DLF_ENABLE) || (sv_allowDownload->integer & DLF_NO_UDP))
+      if (!(sv_allowDownload->integer & DLF_ENABLE) || (sv_allowDownload->integer & DLF_NO_UDP))
       {
         Com_Printf("clientDownload: %d: \"%s\" download disabled", ARRAY_INDEX(svs.clients, cl), cl->downloadName);
 
