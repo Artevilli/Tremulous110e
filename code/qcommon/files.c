@@ -6889,14 +6889,11 @@ FS_VerifyPak(const qchar *pak)
         continue;
       }
 
-      if ((search->pack->referenced & FS_PURE_REF) || !FS_IsBaseGame(search->pack->pakGamename))
-      {
-        Com_sprintf(teststring, sizeof(teststring), "%s/%s.pk3", search->pack->pakGamename, search->pack->pakBasename);
+      Com_sprintf(teststring, sizeof(teststring), "%s/%s.pk3", search->pack->pakGamename, search->pack->pakBasename);
 
-        if (!Q_stricmp(teststring, pak))
-        {
-          return qtrue;
-        }
+      if (!Q_stricmp(teststring, pak))
+      {
+        return qtrue;
       }
     }
   }
