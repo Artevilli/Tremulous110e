@@ -227,7 +227,7 @@ static qint AAS_GetJumpPadInfo(qint ent, vec3_t areastart, vec3_t absmins, vec3_
 	VectorClear(angles);
 	//get the mins, maxs and origin of the model
 	AAS_ValueForBSPEpairKey(ent, "model", model, MAX_EPAIRKEY);
-	if (model[0]) modelnum = atoi(model+1);
+	if (model[0]) modelnum = Q_atoi(model+1);
 	else modelnum = 0;
 	AAS_BSPModelMinsMaxsOrigin(modelnum, angles, absmins, absmaxs, origin);
 	VectorAdd(origin, absmins, absmins);
@@ -2776,7 +2776,7 @@ static void AAS_Reachability_Teleport(void)
 			botimport.Print(PRT_MESSAGE, "trigger_multiple model = \"%s\"\n", model);
 //#endif REACH_DEBUG
 			VectorClear(angles);
-			AAS_BSPModelMinsMaxsOrigin(atoi(model+1), angles, mins, maxs, origin);
+			AAS_BSPModelMinsMaxsOrigin(Q_atoi(model+1), angles, mins, maxs, origin);
 			//
 			if (!AAS_ValueForBSPEpairKey(ent, "target", target, MAX_EPAIRKEY))
 			{
@@ -2813,7 +2813,7 @@ static void AAS_Reachability_Teleport(void)
 			botimport.Print(PRT_MESSAGE, "trigger_teleport model = \"%s\"\n", model);
 //#endif REACH_DEBUG
 			VectorClear(angles);
-			AAS_BSPModelMinsMaxsOrigin(atoi(model+1), angles, mins, maxs, origin);
+			AAS_BSPModelMinsMaxsOrigin(Q_atoi(model+1), angles, mins, maxs, origin);
 			//
 			if (!AAS_ValueForBSPEpairKey(ent, "target", target, MAX_EPAIRKEY))
 			{
@@ -2976,7 +2976,7 @@ static void AAS_Reachability_Elevator(void)
 				continue;
 			} //end if
 			//get the model number, and skip the leading *
-			modelnum = atoi(model+1);
+			modelnum = Q_atoi(model+1);
 			if (modelnum <= 0)
 			{
 				botimport.Print(PRT_ERROR, "func_plat with invalid model number\n");
@@ -3313,7 +3313,7 @@ static void AAS_Reachability_FuncBobbing(void)
 			continue;
 		} //end if
 		//get the model number, and skip the leading *
-		modelnum = atoi(model+1);
+		modelnum = Q_atoi(model+1);
 		if (modelnum <= 0)
 		{
 			botimport.Print(PRT_ERROR, "func_bobbing with invalid model number\n");
@@ -3539,7 +3539,7 @@ static void AAS_Reachability_JumpPad(void)
 		VectorClear(angles);
 		//get the mins, maxs and origin of the model
 		AAS_ValueForBSPEpairKey(ent, "model", model, MAX_EPAIRKEY);
-		if (model[0]) modelnum = atoi(model+1);
+		if (model[0]) modelnum = Q_atoi(model+1);
 		else modelnum = 0;
 		AAS_BSPModelMinsMaxsOrigin(modelnum, angles, absmins, absmaxs, origin);
 		VectorAdd(origin, absmins, absmins);

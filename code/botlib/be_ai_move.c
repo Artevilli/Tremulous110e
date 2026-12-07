@@ -519,7 +519,7 @@ void BotSetBrushModelTypes(void)
 	{
 		if (!AAS_ValueForBSPEpairKey(ent, "classname", classname, MAX_EPAIRKEY)) continue;
 		if (!AAS_ValueForBSPEpairKey(ent, "model", model, MAX_EPAIRKEY)) continue;
-		if (model[0]) modelnum = atoi(model+1);
+		if (model[0]) modelnum = Q_atoi(model+1);
 		else modelnum = 0;
 
 		if (modelnum < 0 || modelnum >= MAX_MODELS)

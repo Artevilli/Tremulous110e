@@ -1806,7 +1806,7 @@ static qbool GLW_LoadOpenGL( const qchar *name )
 			if ( err == RSERR_FATAL_ERROR )
 				goto fail;
 
-			if ( r_mode->integer != 3 || ( fullscreen && atoi( r_modeFullscreen->string ) != 3 ) )
+			if ( r_mode->integer != 3 || ( fullscreen && Q_atoi( r_modeFullscreen->string ) != 3 ) )
 			{
 				Com_Printf( "Setting \\r_mode %d failed, falling back on \\r_mode %d\n", r_mode->integer, 3 );
 

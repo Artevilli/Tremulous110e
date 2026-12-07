@@ -245,7 +245,7 @@ qint LibVarInteger( const qchar *var_name, const qchar *value, qint min_v, qint 
 	{
 		botimport.Print(PRT_ERROR, "%s = %d\n", var_name, v);
 		if (v < min_v) {
-			v = atoi(value);
+			v = Q_atoi(value);
 			LibVarSet(var_name, value);
 		} else {
 			v = max_v;

@@ -431,7 +431,6 @@ qint R_LightForPoint( vec3_t point, vec3_t ambientLight, vec3_t directedLight, v
 	return qtrue;
 }
 
-
 /*
 =============
 R_GetDlightMode
@@ -447,7 +446,7 @@ Return 0 for legacy vertex lighting
 qint R_GetDlightMode( void )
 {
 #ifdef USE_PMLIGHT
-	if ( !qglGenProgramsARB ) {
+	if (!qglGenProgramsARB) {
 		return 0;
 	} else {
 		return r_dlightMode->integer;

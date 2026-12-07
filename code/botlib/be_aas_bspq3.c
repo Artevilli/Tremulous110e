@@ -343,7 +343,7 @@ qint AAS_IntForBSPEpairKey(qint ent, const qchar *key, qint *value)
 	
 	*value = 0;
 	if (!AAS_ValueForBSPEpairKey(ent, key, buf, sizeof( buf ))) return qfalse;
-	*value = atoi(buf);
+	*value = Q_atoi(buf);
 	return qtrue;
 } //end of the function AAS_IntForBSPEpairKey
 //===========================================================================

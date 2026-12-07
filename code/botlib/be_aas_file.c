@@ -523,7 +523,7 @@ qint AAS_LoadAASFile(qchar *filename)
 		AAS_DData((unsigned qchar *) &header + 8, sizeof(aas_header_t) - 8);
 	} //end if
 	//
-	aasworld.bspchecksum = atoi(LibVarGetString( "sv_mapChecksum"));
+	aasworld.bspchecksum = Q_atoi(LibVarGetString( "sv_mapChecksum"));
 	if (LittleLong(header.bspchecksum) != aasworld.bspchecksum)
 	{
 		AAS_Error("aas file %s is out of date\n", filename);
