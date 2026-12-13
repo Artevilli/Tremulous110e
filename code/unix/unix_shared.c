@@ -526,6 +526,19 @@ Sys_SteamPath(void)
 
 /*
 =================
+Sys_GogPath
+=================
+*/
+const qchar *
+Sys_GogPath(void)
+{
+  static qchar gogPath[MAX_OSPATH];
+
+  return gogPath;
+}
+
+/*
+=================
 Sys_ShowConsole
 =================
 */

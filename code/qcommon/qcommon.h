@@ -1536,6 +1536,8 @@ const qchar *
 Sys_DefaultHomePath(void);
 const qchar *
 Sys_SteamPath(void);
+const qchar *
+Sys_GogPath(void);
 
 #if defined(__APPLE__)
 qchar *

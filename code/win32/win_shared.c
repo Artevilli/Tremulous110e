@@ -162,10 +162,11 @@ Sys_DefaultHomePath(void)
 Sys_SteamPath
 ================
 */
-const qchar *Sys_SteamPath(void)
+const qchar *
+Sys_SteamPath(void)
 {
   static TCHAR steamPath[MAX_OSPATH]; //will be converted from TCHAR to ANSI
-#if 0 //disabled since Tremulous isn't yet on Steam... will properly implement when it happens though
+
 #if defined(STEAMPATH_NAME) || defined(STEAMPATH_APPID)
   HKEY steamRegKey;
   DWORD pathLen = MAX_OSPATH;
@@ -227,8 +228,68 @@ const qchar *Sys_SteamPath(void)
     }
   }
 #endif
-#endif
+
   return (const qchar *)steamPath;
+}
+
+
+/*
+================
+Sys_GogPath
+================
+*/
+const qchar *
+Sys_GogPath(void)
+{
+  static TCHAR gogPath[MAX_OSPATH]; //will be converted from TCHAR to ANSI
+  static const qchar *const gogSubKeys[] =
+  {
+    "SOFTWARE\\GOG.com\\Games\\1441704920", //Quake III Arena
+    "SOFTWARE\\GOG.com\\Games\\1141705056", //Quake III: Team Arena
+  };
+  HKEY gogRegKey;
+  DWORD pathLen;
+  qint i;
+
+  if (gogPath[0])
+  {
+    return (const qchar *)gogPath;
+  }
+
+  for(i = 0;i < ARRAY_LEN(gogSubKeys);i++)
+  {
+    if (RegOpenKeyEx(HKEY_LOCAL_MACHINE, AtoW(gogSubKeys[i]), 0, KEY_QUERY_VALUE | KEY_WOW64_32KEY, &gogRegKey) == ERROR_SUCCESS)
+    {
+      pathLen = sizeof(gogPath);
+
+      if (RegQueryValueEx(gogRegKey, AtoW("path"), NULL, NULL, (LPBYTE)gogPath, &pathLen) != ERROR_SUCCESS)
+      {
+        pathLen = sizeof(gogPath);
+
+        if (RegQueryValueEx(gogRegKey, AtoW("PATH"), NULL, NULL, (LPBYTE)gogPath, &pathLen) != ERROR_SUCCESS)
+        {
+          gogPath[0] = '\0';
+        }
+      }
+
+      RegCloseKey(gogRegKey);
+
+      if (gogPath[0])
+      {
+        if (pathLen == sizeof(gogPath))
+        {
+          pathLen--;
+        }
+
+#if defined(UNICODE)
+        strcpy((qchar *)gogPath, WtoA(gogPath));
+#endif
+        break;
+      }
+    }
+  }
+
+  return (const qchar *)gogPath;
 }
 
 
