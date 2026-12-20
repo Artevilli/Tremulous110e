@@ -774,21 +774,14 @@ Cvar_Print
 Prints the value, default, and latched string of the given variable
 ============
 */
-void
+static void
 Cvar_Print(const cvar_t *v)
 {
   Com_Printf("\"%s\" is:\"%s" S_COLOR_WHITE "\"", v->name, v->string);
 
   if (!(v->flags & CVAR_ROM))
   {
-    if (!Q_stricmp(v->string, v->resetString))
-    {
-      Com_Printf(", the default");
-    }
-    else
-    {
-      Com_Printf(" default:\"%s" S_COLOR_WHITE "\"", v->resetString);
-    }
+    Com_Printf(" default:\"%s" S_COLOR_WHITE "\"", v->resetString);
   }
 
 #if defined(_DEBUG)
