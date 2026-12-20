@@ -597,7 +597,7 @@ SV_DirectConnect(const netadr_t *from)
           //avoid excessive outgoing traffic
           if (!SVC_RateLimit(&bucket, 10, 200))
           {
-            NET_OutOfBandPrint(NS_SERVER, from, "print\ntoo many connections\n");
+            NET_OutOfBandPrint(NS_SERVER, from, "print\nToo many connections.\n");
           }
 
           return;
