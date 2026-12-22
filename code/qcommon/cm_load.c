@@ -352,7 +352,7 @@ CMod_LoadBrushes(const lump_t *l)
     firstSide = LittleLong(in->firstSide);
     numSides = LittleLong(in->numSides);
 
-    if ((uint64_t)firstSide + numSides > cm.numBrushSides)
+    if (numSides < 6 || (uint64_t)firstSide + numSides > cm.numBrushSides)
     {
       Com_Error(ERR_DROP, "%s: bad brushsides", __func__);
     }

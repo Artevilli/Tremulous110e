@@ -271,19 +271,22 @@ qbool R_LoadIQM( model_t *mod, void *buffer, qint filesize, const qchar *mod_nam
 		for( i = 0; i < header->num_vertexarrays; i++, vertexarray++ ) {
 			qint	n, *intPtr;
 
+			LL( vertexarray->type );
+			LL( vertexarray->flags );
+			LL( vertexarray->format );
+			LL( vertexarray->size );
+			LL( vertexarray->offset );
+
 			if( vertexarray->size <= 0 || vertexarray->size > 4 ) {
 				return qfalse;
 			}
-
-			// total number of values
-			n = header->num_vertexes * vertexarray->size;
 
 			switch( vertexarray->format ) {
 			case IQM_BYTE:
 			case IQM_UBYTE:
 				// 1 byte, no swapping necessary
 				if( IQM_CheckRange( header, vertexarray->offset,
-						    n, sizeof(byte) ) ) {
+						    header->num_vertexes, vertexarray->size * sizeof(byte) ) ) {
 					return qfalse;
 				}
 				break;
@@ -292,9 +295,11 @@ qbool R_LoadIQM( model_t *mod, void *buffer, qint filesize, const qchar *mod_nam
 			case IQM_FLOAT:
 				// 4-byte swap
 				if( IQM_CheckRange( header, vertexarray->offset,
-						    n, sizeof(float) ) ) {
+						    header->num_vertexes, vertexarray->size * sizeof(float) ) ) {
 					return qfalse;
 				}
+				// total number of values
+				n = header->num_vertexes * vertexarray->size;
 				intPtr = (qint *)((byte *)header + vertexarray->offset);
 				for( j = 0; j < n; j++, intPtr++ ) {
 					LL( *intPtr );

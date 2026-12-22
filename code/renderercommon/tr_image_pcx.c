@@ -60,7 +60,7 @@ void R_LoadPCX ( const qchar *filename, byte **pic, qint *width, qint *height)
 	qint		len;
 	unsigned qchar	dataByte = 0, runLength = 0;
 	byte	*out, *pix;
-	unsigned short w, h;
+	unsigned qint w, h;
 	byte	*pic8;
 	byte	*palette;
 	qint	i;
@@ -93,19 +93,22 @@ void R_LoadPCX ( const qchar *filename, byte **pic, qint *width, qint *height)
 	pcx = (pcx_t *)raw.b;
 	end = raw.b+len;
 
-	w = LittleShort(pcx->xmax)+1;
-	h = LittleShort(pcx->ymax)+1;
-	size = w*h;
+	w = (unsigned qint)LittleShort(pcx->xmax) + 1;
+	h = (unsigned qint)LittleShort(pcx->ymax) + 1;
+	size = w * h;
 
 	if (pcx->manufacturer != 0x0a
 		|| pcx->version != 5
 		|| pcx->encoding != 1
 		|| pcx->color_planes != 1
 		|| pcx->bits_per_pixel != 8
+		|| w == 0
+		|| h == 0
 		|| w >= 1024
 		|| h >= 1024)
 	{
-		ri.Printf (PRINT_ALL, "Bad or unsupported pcx file %s (%dx%d@%d)\n", filename, w, h, pcx->bits_per_pixel);
+		ri.Printf (PRINT_ALL, "Bad or unsupported pcx file %s (%ux%u@%d)\n", filename, w, h, pcx->bits_per_pixel);
+		ri.FS_FreeFile (raw.v);
 		return;
 	}
 
@@ -141,9 +144,10 @@ void R_LoadPCX ( const qchar *filename, byte **pic, qint *width, qint *height)
 		ri.Printf (PRINT_ALL, "PCX file truncated: %s\n", filename);
 		ri.FS_FreeFile (pcx);
 		ri.Free (pic8);
+		return;
 	}
 
-	if (raw.b-(byte*)pcx >= end - (byte*)769 || end[-769] != 0x0c)
+	if (len < 769 || (end - raw.b) < 769 || end[-769] != 0x0c)
 	{
 		ri.Printf (PRINT_ALL, "PCX missing palette: %s\n", filename);
 		ri.FS_FreeFile (pcx);
