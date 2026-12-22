@@ -806,7 +806,7 @@ InputLineWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         DWORD pos;
         qchar *s;
 
-        GetWindowText(hWnd, inputBuffer, sizeof(inputBuffer));
+        GetWindowText(hWnd, inputBuffer, ARRAY_LEN(inputBuffer));
         Q_strncpyz(console.buffer, WtoA(inputBuffer), sizeof(console.buffer));
         SendMessage(hWnd, EM_GETSEL, (WPARAM)&pos, (LPARAM) 0);
         console.cursor = pos;
@@ -834,7 +834,7 @@ InputLineWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       {
         DWORD pos;
 
-        GetWindowText(hWnd, inputBuffer, sizeof(inputBuffer));
+        GetWindowText(hWnd, inputBuffer, ARRAY_LEN(inputBuffer));
         Q_strncpyz(console.buffer, WtoA(inputBuffer), sizeof(console.buffer));
         SendMessage(hWnd, EM_GETSEL, (WPARAM) &pos, (LPARAM) 0);
         console.cursor = pos;
@@ -1039,7 +1039,7 @@ Sys_CreateConsole(const qchar *title, qint xPos, qint yPos, qbool useXYpos)
   SendMessage(s_wcd.hwndBuffer, EM_SETLIMITTEXT, MAX_CONSIZE, 0);
   maxConSize = SendMessage(s_wcd.hwndBuffer, EM_GETLIMITTEXT, 0, 0);
 
-  SendMessage(s_wcd.hwndInputLine, EM_SETLIMITTEXT, MAX_EDIT_LINE, 0);
+  SendMessage(s_wcd.hwndInputLine, EM_SETLIMITTEXT, MAX_EDIT_LINE - 1, 0);
 
   Field_Clear(&console);
 

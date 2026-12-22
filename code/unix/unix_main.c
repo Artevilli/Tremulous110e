@@ -455,7 +455,7 @@ Sys_ConsoleInput(void)
   {
     avail = read(STDIN_FILENO, &key, 1);
 
-    if (avail != -1)
+    if (avail > 0)
     {
       //we have something
       //backspace?
@@ -502,14 +502,14 @@ Sys_ConsoleInput(void)
 
         avail = read(STDIN_FILENO, &key, 1);
 
-        if (avail != -1)
+        if (avail > 0)
         {
           //VT 100 keys
           if (key == '[' || key == 'O')
           {
             avail = read(STDIN_FILENO, &key, 1);
 
-            if (avail != -1)
+            if (avail > 0)
             {
               switch(key)
               {

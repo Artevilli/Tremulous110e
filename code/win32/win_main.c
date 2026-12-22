@@ -394,9 +394,9 @@ Sys_ListExtFiles(const qchar *directory, const qchar *subdir, const qchar *exten
         }
       }
       while(_findnext(findhandle, &findinfo) == 0);
-    }
 
-    _findclose(findhandle);
+      _findclose(findhandle);
+    }
   }
 
   Q_strcat(search, sizeof(search), extension);
@@ -859,7 +859,7 @@ static LONG WINAPI
 ExceptionFilter(struct _EXCEPTION_POINTERS *ExceptionInfo)
 {
 #if !defined(DEDICATED)
-  if (com_dedicated->integer == 0)
+  if (!com_dedicated || com_dedicated->integer == 0)
   {
     extern cvar_t *com_cl_running;
 

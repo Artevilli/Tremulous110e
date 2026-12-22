@@ -190,7 +190,12 @@ static qchar *XLateKey( XKeyEvent *ev, qint *key )
 
   *key = 0;
 
-  XLookupRet = XLookupString(ev, (qchar*)buf, sizeof(buf), &keysym, 0);
+  XLookupRet = XLookupString(ev, (qchar*)buf, sizeof(buf) - 1, &keysym, 0);
+  if (XLookupRet < 0)
+    XLookupRet = 0;
+  else if (XLookupRet >= (int)sizeof(buf))
+    XLookupRet = sizeof(buf) - 1;
+  buf[XLookupRet] = '\0';
 #ifdef KBD_DBG
   Com_Printf( "XLookupString ret: %d buf: %s keysym: %x\n", XLookupRet, buf, (qint)keysym) ;
 #endif
@@ -198,7 +203,12 @@ static qchar *XLateKey( XKeyEvent *ev, qint *key )
   if (!in_shiftedKeys->integer) {
     // also get a buffer without modifiers held
     ev->state = 0;
-    XLookupRet = XLookupString(ev, (qchar*)bufnomod, sizeof(bufnomod), &keysym, 0);
+    XLookupRet = XLookupString(ev, (qchar*)bufnomod, sizeof(bufnomod) - 1, &keysym, 0);
+    if (XLookupRet < 0)
+      XLookupRet = 0;
+    else if (XLookupRet >= (int)sizeof(bufnomod))
+      XLookupRet = sizeof(bufnomod) - 1;
+    bufnomod[XLookupRet] = '\0';
 #ifdef KBD_DBG
     Com_Printf( "XLookupString (minus modifiers) ret: %d buf: %s keysym: %x\n", XLookupRet, buf, (qint)keysym );
 #endif
@@ -418,7 +428,12 @@ static void install_mouse_grab( void )
 	XSync( dpy, False );
 
 	// hide cursor
-	XDefineCursor( dpy, win, CreateNullCursor( dpy, win ) );
+	{
+		Cursor nullCursor = CreateNullCursor( dpy, win );
+		XDefineCursor( dpy, win, nullCursor );
+		if ( nullCursor != None )
+			XFreeCursor( dpy, nullCursor );
+	}
 
 	// save old mouse settings
 	XGetPointerControl( dpy, &mouse_accel_numerator, &mouse_accel_denominator, &mouse_threshold );
@@ -1410,10 +1425,12 @@ static XVisualInfo *VK_SelectVisual( qint colorbits, qint depthbits, qint stenci
 	static XVisualInfo visinfo;
 	XVisualInfo template;
 	XVisualInfo *list;
-	qint i, nvisuals;
+	qint i, nvisuals = 0;
 
 	template.screen = scrnum;
 	list = XGetVisualInfo( dpy, VisualScreenMask, &template, &nvisuals );
+	if ( !list )
+		return NULL;
 
 	for ( i = 0; i < nvisuals; i++ )
 	{
@@ -1624,6 +1641,8 @@ qint GLW_SetMode( qint mode, const qchar *modeFS, qbool fullscreen, qbool vulkan
 
 	win = XCreateWindow( dpy, root, 0, 0, actualWidth, actualHeight,
 		0, visinfo->depth, InputOutput, visinfo->visual, mask, &attr );
+
+	XFreeColormap( dpy, attr.colormap );
 
 	motifWMHints = XInternAtom( dpy, "_MOTIF_WM_HINTS", True );
 
@@ -2121,7 +2140,7 @@ Sys_GetClipboardData
 */
 qchar *Sys_GetClipboardData( void )
 {
-	const Atom xtarget = XInternAtom( dpy, "UTF8_STRING", 0 );
+	Atom xtarget;
 	unsigned long nitems, rem;
 	unsigned qchar *data;
 	Atom type;
@@ -2129,21 +2148,31 @@ qchar *Sys_GetClipboardData( void )
 	qchar *buf;
 	qint format;
 
+	if ( !dpy || !win ) {
+		return NULL;
+	}
+
+	xtarget = XInternAtom( dpy, "UTF8_STRING", 0 );
 	XConvertSelection( dpy, XA_PRIMARY, xtarget, XA_PRIMARY, win, CurrentTime );
 	XSync( dpy, False );
 	XNextEvent( dpy, &ev );
 	if ( !XFilterEvent( &ev, None ) && ev.type == SelectionNotify ) {
+		data = NULL;
 		if ( XGetWindowProperty( dpy, win, XA_PRIMARY, 0, MAX_EDIT_LINE/4, False, AnyPropertyType,
 			&type, &format, &nitems, &rem, &data ) == 0 ) {
 			if ( format == 8 ) {
-				if ( nitems > 0 ) {
+				if ( nitems > 0 && data ) {
 					buf = Z_Malloc( nitems + 1 );
 					Q_strncpyz( buf, (qchar*)data, nitems + 1 );
+					XFree( data );
 					strtok( buf, "\n\r\b" );
 					return buf;
 				}
 			} else {
 				fprintf( stderr, "Bad clipboard format %i\n", format );
+			}
+			if ( data ) {
+				XFree( data );
 			}
 		} else {
 			fprintf( stderr, "Clipboard allocation failed\n" );

@@ -43,7 +43,14 @@ WinKeyHook
 static LRESULT CALLBACK
 WinKeyHook(qint code, WPARAM wParam, LPARAM lParam)
 {
-  PKBDLLHOOKSTRUCT key = (PKBDLLHOOKSTRUCT)lParam;
+  PKBDLLHOOKSTRUCT key;
+
+  if (code < 0)
+  {
+    return CallNextHookEx(NULL, code, wParam, lParam);
+  }
+
+  key = (PKBDLLHOOKSTRUCT)lParam;
 
   switch(wParam)
   {
@@ -575,42 +582,42 @@ Win_CheckHotkeyMod(void)
     return TRUE;
   }
 
-  if ((HotKey&HK_MOD_LALT) && !GetKeyState(VK_LMENU))
+  if ((HotKey&HK_MOD_LALT) && !(GetKeyState(VK_LMENU) & 0x8000))
   {
     return FALSE;
   }
 
-  if ((HotKey&HK_MOD_RALT) && !GetKeyState(VK_RMENU))
+  if ((HotKey&HK_MOD_RALT) && !(GetKeyState(VK_RMENU) & 0x8000))
   {
     return FALSE;
   }
 
-  if ((HotKey&HK_MOD_LSHIFT) && !GetKeyState(VK_LSHIFT))
+  if ((HotKey&HK_MOD_LSHIFT) && !(GetKeyState(VK_LSHIFT) & 0x8000))
   {
     return FALSE;
   }
 
-  if ((HotKey&HK_MOD_RSHIFT) && !GetKeyState(VK_RSHIFT))
+  if ((HotKey&HK_MOD_RSHIFT) && !(GetKeyState(VK_RSHIFT) & 0x8000))
   {
     return FALSE;
   }
 
-  if ((HotKey&HK_MOD_LCONTROL) && !GetKeyState(VK_LCONTROL))
+  if ((HotKey&HK_MOD_LCONTROL) && !(GetKeyState(VK_LCONTROL) & 0x8000))
   {
     return FALSE;
   }
 
-  if ((HotKey&HK_MOD_RCONTROL) && !GetKeyState(VK_RCONTROL))
+  if ((HotKey&HK_MOD_RCONTROL) && !(GetKeyState(VK_RCONTROL) & 0x8000))
   {
     return FALSE;
   }
 
-  if ((HotKey&HK_MOD_LWIN) && !GetKeyState(VK_LWIN))
+  if ((HotKey&HK_MOD_LWIN) && !(GetKeyState(VK_LWIN) & 0x8000))
   {
     return FALSE;
   }
 
-  if ((HotKey&HK_MOD_RWIN) && !GetKeyState(VK_RWIN))
+  if ((HotKey&HK_MOD_RWIN) && !(GetKeyState(VK_RWIN) & 0x8000))
   {
     return FALSE;
   }
@@ -838,6 +845,7 @@ MainWndProc(HWND hWnd, UINT uMsg, WPARAM  wParam, LPARAM lParam)
 #endif
     case
     WM_DESTROY:
+      WIN_DisableHook();
       Win_RemoveHotkey();
 
       if (hWinEventHook)
