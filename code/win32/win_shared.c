@@ -165,71 +165,89 @@ Sys_SteamPath
 const qchar *
 Sys_SteamPath(void)
 {
-  static TCHAR steamPath[MAX_OSPATH]; //will be converted from TCHAR to ANSI
+  static qchar steamPath[MAX_OSPATH];
+  static qbool checked = qfalse;
+
+  if (checked)
+  {
+    return steamPath;
+  }
+
+  checked = qtrue;
 
 #if defined(STEAMPATH_NAME) || defined(STEAMPATH_APPID)
-  HKEY steamRegKey;
-  DWORD pathLen = MAX_OSPATH;
-  qbool finishPath = qfalse;
-#endif
+  {
+    TCHAR regPath[MAX_OSPATH];
+    HKEY steamRegKey;
+    DWORD pathLen = 0, regType;
+    qbool finishPath = qfalse;
+
+    regPath[0] = '\0';
 
 #if defined(STEAMPATH_APPID)
-  //Assuming Steam is a 32-bit app
-  if (!steamPath[0] && RegOpenKeyEx(HKEY_LOCAL_MACHINE, AtoW("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App " STEAMPATH_APPID), 0, KEY_QUERY_VALUE | KEY_WOW64_32KEY, &steamRegKey) == ERROR_SUCCESS) 
-  {
-    pathLen = sizeof(steamPath);
-
-    if (RegQueryValueEx(steamRegKey, AtoW("InstallLocation"), NULL, NULL, (LPBYTE)steamPath, &pathLen) != ERROR_SUCCESS)
+    //Assuming Steam is a 32-bit app
+    if (!regPath[0] && RegOpenKeyEx(HKEY_LOCAL_MACHINE, AtoW( "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App " STEAMPATH_APPID), 0, KEY_QUERY_VALUE | KEY_WOW64_32KEY, &steamRegKey) == ERROR_SUCCESS)
     {
-      steamPath[0] = '\0';
-    }
+      pathLen = sizeof(regPath);
 
-    RegCloseKey(steamRegKey);
-  }
+      if (RegQueryValueEx(steamRegKey, AtoW("InstallLocation"), NULL, &regType, (LPBYTE)regPath, &pathLen) != ERROR_SUCCESS || (regType != REG_SZ && regType != REG_EXPAND_SZ))
+      {
+        regPath[0] = '\0';
+      }
+
+      RegCloseKey(steamRegKey);
+    }
 
 #if defined(STEAMPATH_NAME)
-  if (!steamPath[0] && RegOpenKeyEx(HKEY_CURRENT_USER, AtoW("Software\\Valve\\Steam"), 0, KEY_QUERY_VALUE, &steamRegKey) == ERROR_SUCCESS)
-  {
-    pathLen = sizeof(steamPath);
-
-    if (RegQueryValueEx(steamRegKey, AtoW("SteamPath"), NULL, NULL, (LPBYTE)steamPath, &pathLen) != ERROR_SUCCESS)
+    if (!regPath[0] && RegOpenKeyEx(HKEY_CURRENT_USER, AtoW("Software\\Valve\\Steam"), 0, KEY_QUERY_VALUE, &steamRegKey) == ERROR_SUCCESS)
     {
-      pathLen = sizeof(steamPath);
+      pathLen = sizeof(regPath);
 
-      if (RegQueryValueEx(steamRegKey, AtoW("InstallPath"), NULL, NULL, (LPBYTE)steamPath, &pathLen) != ERROR_SUCCESS)
+      if (RegQueryValueEx(steamRegKey, AtoW("SteamPath"), NULL, &regType, (LPBYTE)regPath, &pathLen) != ERROR_SUCCESS || (regType != REG_SZ && regType != REG_EXPAND_SZ))
       {
-        steamPath[0] = '\0';
+        pathLen = sizeof(regPath);
+
+        if (RegQueryValueEx(steamRegKey, AtoW("InstallPath"), NULL, &regType, (LPBYTE)regPath, &pathLen) != ERROR_SUCCESS || (regType != REG_SZ && regType != REG_EXPAND_SZ))
+        {
+          regPath[0] = '\0';
+        }
+      }
+
+      if (regPath[0])
+      {
+        finishPath = qtrue;
+      }
+
+      RegCloseKey(steamRegKey);
+    }
+#endif
+
+    if (regPath[0])
+    {
+      DWORD charLen = pathLen / sizeof(TCHAR);
+
+      if (charLen >= ARRAY_LEN(regPath))
+      {
+        charLen = ARRAY_LEN(regPath) - 1;
+      }
+
+      regPath[charLen] = '\0';
+
+#if defined(UNICODE)
+      Q_strncpyz(steamPath, WtoA(regPath), sizeof(steamPath));
+#else
+      Q_strncpyz(steamPath, regPath, sizeof(steamPath));
+#endif
+      if (finishPath)
+      {
+        Q_strcat(steamPath, sizeof(steamPath), "\\SteamApps\\common\\" STEAMPATH_NAME);
       }
     }
-
-    if (steamPath[0])
-    {
-      finishPath = qtrue;
-    }
-
-    RegCloseKey(steamRegKey);
+#endif
   }
 #endif
 
-  if (steamPath[0])
-  {
-    if (pathLen == sizeof(steamPath))
-    {
-      pathLen--;
-    }
-
-    *(((qchar *)steamPath) + pathLen) = '\0';
-#if defined(UNICODE)
-    strcpy((qchar *)steamPath, WtoA(steamPath));
-#endif
-    if (finishPath)
-    {
-      Q_strcat((qchar *)steamPath, MAX_OSPATH, "\\SteamApps\\common\\" STEAMPATH_NAME);
-    }
-  }
-#endif
-
-  return (const qchar *)steamPath;
+  return steamPath;
 }
 
 
@@ -241,55 +259,67 @@ Sys_GogPath
 const qchar *
 Sys_GogPath(void)
 {
-  static TCHAR gogPath[MAX_OSPATH]; //will be converted from TCHAR to ANSI
+  static qchar gogPath[MAX_OSPATH];
+  static qbool checked = qfalse;
   static const qchar *const gogSubKeys[] =
   {
     "SOFTWARE\\GOG.com\\Games\\1441704920", //Quake III Arena
-    "SOFTWARE\\GOG.com\\Games\\1141705056", //Quake III: Team Arena
+    "SOFTWARE\\GOG.com\\Games\\1441705056"  //Quake III: Team Arena
   };
+  TCHAR regPath[MAX_OSPATH];
   HKEY gogRegKey;
-  DWORD pathLen;
+  DWORD pathLen = 0, regType;
   qint i;
 
-  if (gogPath[0])
+  if (checked)
   {
-    return (const qchar *)gogPath;
+    return gogPath;
   }
+
+  checked = qtrue;
 
   for(i = 0;i < ARRAY_LEN(gogSubKeys);i++)
   {
+    regPath[0] = '\0';
+
     if (RegOpenKeyEx(HKEY_LOCAL_MACHINE, AtoW(gogSubKeys[i]), 0, KEY_QUERY_VALUE | KEY_WOW64_32KEY, &gogRegKey) == ERROR_SUCCESS)
     {
-      pathLen = sizeof(gogPath);
+      pathLen = sizeof(regPath);
 
-      if (RegQueryValueEx(gogRegKey, AtoW("path"), NULL, NULL, (LPBYTE)gogPath, &pathLen) != ERROR_SUCCESS)
+      if (RegQueryValueEx(gogRegKey, AtoW("path"), NULL, &regType, (LPBYTE)regPath, &pathLen) != ERROR_SUCCESS || (regType != REG_SZ && regType != REG_EXPAND_SZ))
       {
-        pathLen = sizeof(gogPath);
+        pathLen = sizeof(regPath);
 
-        if (RegQueryValueEx(gogRegKey, AtoW("PATH"), NULL, NULL, (LPBYTE)gogPath, &pathLen) != ERROR_SUCCESS)
+        if (RegQueryValueEx(gogRegKey, AtoW("PATH"), NULL, &regType, (LPBYTE)regPath, &pathLen) != ERROR_SUCCESS || (regType != REG_SZ && regType != REG_EXPAND_SZ))
         {
-          gogPath[0] = '\0';
+          regPath[0] = '\0';
         }
       }
 
       RegCloseKey(gogRegKey);
 
-      if (gogPath[0])
+      if (regPath[0])
       {
-        if (pathLen == sizeof(gogPath))
+        DWORD charLen = pathLen / sizeof(TCHAR);
+
+        if (charLen >= ARRAY_LEN(regPath))
         {
-          pathLen--;
+          charLen = ARRAY_LEN(regPath) - 1;
         }
 
+        regPath[charLen] = '\0';
+
 #if defined(UNICODE)
-        strcpy((qchar *)gogPath, WtoA(gogPath));
+        Q_strncpyz(gogPath, WtoA(regPath), sizeof(gogPath));
+#else
+        Q_strncpyz(gogPath, regPath, sizeof(gogPath));
 #endif
         break;
       }
     }
   }
 
-  return (const qchar *)gogPath;
+  return gogPath;
 }
 
 
