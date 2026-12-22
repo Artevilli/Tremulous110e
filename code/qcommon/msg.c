@@ -181,6 +181,7 @@ MSG_ReadBits(msg_t *msg, qint bits)
   qint value;
   qbool sgn;
   qint i;
+  qint origBits;
   unsigned sym;
   const byte *buffer = msg->data; //dereference optimization
 
@@ -200,6 +201,8 @@ MSG_ReadBits(msg_t *msg, qint bits)
   {
     sgn = qfalse;
   }
+
+  origBits = bits;
 
   if (msg->oob)
   {
@@ -258,11 +261,11 @@ MSG_ReadBits(msg_t *msg, qint bits)
     msg->readcount = (bitIndex >> 3) + 1;
   }
 
-  if (sgn && bits < 32)
+  if (sgn && origBits < 32)
   {
-    if (value & (BIT(bits - 1)))
+    if (value & (UBIT(origBits - 1)))
     {
-      value |= -1 ^ ((UBIT(bits)) - 1);
+      value |= -1 ^ ((UBIT(origBits)) - 1);
     }
   }
 
