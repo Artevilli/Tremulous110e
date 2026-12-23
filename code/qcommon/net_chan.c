@@ -865,7 +865,7 @@ NET_OutOfBandPrint(netsrc_t sock, const netadr_t *adr, const qchar *format, ...)
   string[3] = -1;
 
   va_start(argptr, format);
-  len = Q_vsnprintf(string + 4, sizeof(string) - 4, format, argptr) + 4;
+  len = Q_vsnprintf(string + 4, sizeof(string) - 4, format, argptr);
   va_end(argptr);
 
   if (len < 0)
