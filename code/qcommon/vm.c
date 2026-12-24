@@ -805,7 +805,7 @@ VM_ValidateHeader(vmHeader_t *header, uint32_t fileSize)
   }
 
   //truncated
-  if (fileSize < sizeof(vmHeader_t) && LittleLong(header->vmMagic) != VM_MAGIC_VER2)
+  if (fileSize < sizeof(vmHeader_t) && LittleLong(header->vmMagic) == VM_MAGIC_VER2)
   {
     sprintf(errMsg, "truncated image header (%i bytes long)", fileSize);
     return errMsg;
@@ -1578,7 +1578,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
     if (m >= 0)
     {
       //do some FPU type promotion for more efficient loads
-      if (ci->fpu && ci->op != OP_CVIF)
+      if (ci->fpu && ci->op != OP_CVIF && opStackPtr[opStack / 4])
       {
         opStackPtr[opStack / 4]->fpu = 1;
       }
@@ -1591,13 +1591,27 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
       {
         if (m <= -8)
         {
-          opStackPtr[opStack / 4 + 1]->fpu = 1;
-          opStackPtr[opStack / 4 + 2]->fpu = 1;
+          if (opStackPtr[opStack / 4 + 1])
+          {
+            opStackPtr[opStack / 4 + 1]->fpu = 1;
+          }
+
+          if (opStackPtr[opStack / 4 + 2])
+          {
+            opStackPtr[opStack / 4 + 2]->fpu = 1;
+          }
         }
         else
         {
-          opStackPtr[opStack / 4 + 0]->fpu = 1;
-          opStackPtr[opStack / 4 + 1]->fpu = 1;
+          if (opStackPtr[opStack / 4 + 0])
+          {
+            opStackPtr[opStack / 4 + 0]->fpu = 1;
+          }
+
+          if (opStackPtr[opStack / 4 + 1])
+          {
+            opStackPtr[opStack / 4 + 1]->fpu = 1;
+          }
         }
       }
       else
@@ -1964,7 +1978,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
     {
       instruction_t *x = opStackPtr[opStack / 4 + 1];
 
-      if (x->op == OP_CONST || x->op == OP_LOCAL)
+      if (x && (x->op == OP_CONST || x->op == OP_LOCAL))
       {
         if (safe_address(x, proc, dataLength))
         {
@@ -1991,17 +2005,17 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
 
       v = ci->value;
 
-      if (v >= dataLength)
+      if (v < 0 || v >= dataLength)
       {
         sprintf(errBuf, "bad count %i for block copy at %i", v, i - 1);
         return errBuf;
       }
 
-      if (src->op == OP_LOCAL || src->op == OP_CONST)
+      if (src && (src->op == OP_LOCAL || src->op == OP_CONST))
       {
         if (!safe_address(src, proc, dataLength))
         {
-          sprintf(errBuf, "bad src for block copy at %i", (qint)(dst - buf));
+          sprintf(errBuf, "bad src for block copy at %i", (qint)(src - buf));
           return errBuf;
         }
 
@@ -2009,7 +2023,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
         safe++;
       }
 
-      if (dst->op == OP_LOCAL || dst->op == OP_CONST)
+      if (dst && (dst->op == OP_LOCAL || dst->op == OP_CONST))
       {
         if (!safe_address(dst, proc, dataLength))
         {
