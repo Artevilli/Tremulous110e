@@ -199,6 +199,15 @@ Com_Printf(const qchar *fmt, ...)
   len = Q_vsnprintf(msg, sizeof(msg), fmt, argptr);
   va_end(argptr);
 
+  if (len < 0)
+  {
+    len = 0;
+  }
+  else if (len >= (qint)sizeof(msg))
+  {
+    len = sizeof(msg) - 1;
+  }
+
   if (rd_buffer && !rd_flushing)
   {
     if (len + (qint)strlen(rd_buffer) > (rd_buffersize - 1))
@@ -858,7 +867,7 @@ Com_Filter(const qchar *filter, const qchar *name)
     {
       filter++;
 
-      for(i = 0;*filter;i++)
+      for(i = 0;*filter && i < (qint)sizeof(buf) - 1;i++)
       {
         if (*filter == '*' || *filter == '?')
         {
@@ -885,6 +894,11 @@ Com_Filter(const qchar *filter, const qchar *name)
     }
     else if (*filter == '?')
     {
+      if (*name == '\0')
+      {
+        return qfalse;
+      }
+
       filter++;
       name++;
     }
@@ -894,6 +908,11 @@ Com_Filter(const qchar *filter, const qchar *name)
     }
     else if (*filter == '[')
     {
+      if (*name == '\0')
+      {
+        return qfalse;
+      }
+
       filter++;
       found = qfalse;
 
@@ -939,7 +958,11 @@ Com_Filter(const qchar *filter, const qchar *name)
         filter++;
       }
 
-      filter++;
+      if (*filter)
+      {
+        filter++;
+      }
+
       name++;
     }
     else
@@ -2502,7 +2525,7 @@ qbool Hunk_CheckMark( ha_pref preference )
 	if ( preference == h_low ) {
 		hunk = &hunk_low;
 	} else {
-		hunk = &hunk_low;
+		hunk = &hunk_high;
 	}
 
 	if( hunk->mark != 0  ) {
@@ -5336,14 +5359,18 @@ Field_CompleteCommand(const qchar *cmd, qbool doCommands, qbool doCvars)
   completionArgument = Cmd_Argc();
 
   //if there is trailing whitespace on the cmd
-  if (*(cmd + strlen(cmd) - 1) == ' ')
   {
-    completionString = "";
-    completionArgument++;
-  }
-  else
-  {
-    completionString = Cmd_Argv(completionArgument - 1);
+    size_t cmdLen = strlen(cmd);
+
+    if (cmdLen > 0 && cmd[cmdLen - 1] == ' ')
+    {
+      completionString = "";
+      completionArgument++;
+    }
+    else
+    {
+      completionString = Cmd_Argv(completionArgument - 1);
+    }
   }
 
 #if !defined(DEDICATED)

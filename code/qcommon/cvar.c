@@ -1541,7 +1541,7 @@ Cvar_Op(funcType_t ftype, qint *ival, float *fval)
 
     case
     FT_DIV:
-      if (imod)
+      if (imod && !(*ival == INT_MIN && imod == -1))
       {
         *ival /= imod;
       }
@@ -1557,8 +1557,19 @@ Cvar_Op(funcType_t ftype, qint *ival, float *fval)
     FT_MOD:
       if (imod)
       {
-        *ival %= imod;
-        *fval = (float)((qint)*fval % imod); //FIXME: use float
+        if (*ival == INT_MIN && imod == -1)
+        {
+          *ival = 0;
+        }
+        else
+        {
+          *ival %= imod;
+        }
+
+        if (fmod)
+        {
+          *fval = fmodf(*fval, fmod);
+        }
       }
 
       break;
@@ -1637,7 +1648,15 @@ Cvar_Rand(qint *ival, float *fval)
     {
       if (icap)
       {
-        *ival %= icap;
+        if (*ival == INT_MIN && icap == -1)
+        {
+          *ival = 0;
+        }
+        else
+        {
+          *ival %= icap;
+        }
+
         *fval = *ival;
       }
     }
@@ -1766,7 +1785,7 @@ Cvar_WriteVariables(fileHandle_t f)
       //write the latched value, even if it hasn't taken effect yet
       value = var->latchedString ? var->latchedString:var->string;
 
-      if (strlen(var->name) + strlen(value) + 10 > sizeof(buffer))
+      if (strlen(var->name) + strlen(value) + 8 + sizeof(Q_NEWLINE) > sizeof(buffer))
       {
         Com_Printf(S_COLOR_YELLOW "WARNING: %svalue of variable \"%s\" too long to write to file\n", value == var->latchedString ? "latched ":"", var->name);
         continue;

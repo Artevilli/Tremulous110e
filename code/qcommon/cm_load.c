@@ -589,7 +589,7 @@ CMod_LoadLeafSurfaces(const lump_t *l)
 
     if (j >= cm.numSurfaces)
     {
-      if (j == 0xFFFFFFFF)
+      if (j == 0xFFFFFFFF && cm.numSurfaces > 0)
       {
         j = 0; //fix for ut43_azurea_b1 map
       }
@@ -869,12 +869,12 @@ CMod_LoadVisibility(const lump_t *l)
     Com_Error(ERR_DROP, "%s: lump too short", __func__);
   }
 
-  if (numClusters < cm.numClusters)
+  if (numClusters < (unsigned)cm.numClusters || numClusters > INT_MAX - 7U)
   {
     Com_Error(ERR_DROP, "%s: bad numClusters", __func__);
   }
 
-  if (clusterBytes < (numClusters + 7) >> 3)
+  if (clusterBytes < (((uint64_t)numClusters + 7) >> 3))
   {
     Com_Error(ERR_DROP, "%s: bad clusterBytes", __func__);
   }

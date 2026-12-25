@@ -87,16 +87,16 @@
  */
 
 
-#if !defined(_ZCONF_H)
+#ifndef _ZCONF_H
 #define _ZCONF_H
 
 /* Maximum value for memLevel in deflateInit2 */
-#if !defined(MAX_MEM_LEVEL)
-#if defined(MAXSEG_64K)
-#define MAX_MEM_LEVEL 8
-#else
-#define MAX_MEM_LEVEL 9
-#endif
+#ifndef MAX_MEM_LEVEL
+#  ifdef MAXSEG_64K
+#    define MAX_MEM_LEVEL 8
+#  else
+#    define MAX_MEM_LEVEL 9
+#  endif
 #endif
 
 /* Maximum value for windowBits in deflateInit2 and inflateInit2.
@@ -104,8 +104,8 @@
  * created by gzip. (Files created by minigzip can still be extracted by
  * gzip.)
  */
-#if !defined(MAX_WBITS)
-#define MAX_WBITS   15 /* 32K LZ77 window */
+#ifndef MAX_WBITS
+#  define MAX_WBITS   15 /* 32K LZ77 window */
 #endif
 
 /* The memory requirements for deflate are (in bytes):
@@ -123,7 +123,7 @@
 
                         /* Type declarations */
 
-#if !defined(OF) /* function prototypes */
+#ifndef OF /* function prototypes */
 #define OF(args)  args
 #endif
 
@@ -132,10 +132,10 @@ typedef unsigned int   uInt;  /* 16 bits or more */
 typedef unsigned long  uLong; /* 32 bits or more */
 typedef Byte    *voidp;
 
-#if !defined(SEEK_SET)
-#define SEEK_SET        0       /* Seek from beginning of file.  */
-#define SEEK_CUR        1       /* Seek from current position.  */
-#define SEEK_END        2       /* Set file pointer to EOF plus "offset" */
+#ifndef SEEK_SET
+#  define SEEK_SET        0       /* Seek from beginning of file.  */
+#  define SEEK_CUR        1       /* Seek from current position.  */
+#  define SEEK_END        2       /* Set file pointer to EOF plus "offset" */
 #endif
 
 #endif /* _ZCONF_H */
@@ -972,8 +972,8 @@ typedef unsigned long  ulg;
 
         /* common constants */
 
-#if !defined(DEF_WBITS)
-#define DEF_WBITS MAX_WBITS
+#ifndef DEF_WBITS
+#  define DEF_WBITS MAX_WBITS
 #endif
 /* default windowBits for decompression. MAX_WBITS is for compression only */
 
@@ -999,17 +999,17 @@ typedef unsigned long  ulg;
 
         /* Common defaults */
 
-#if !defined(OS_CODE)
+#ifndef OS_CODE
 #  define OS_CODE  0x03  /* assume Unix */
 #endif
 
-#if !defined(F_OPEN)
+#ifndef F_OPEN
 #  define F_OPEN(name, mode) Sys_FOpen((name), (mode))
 #endif
 
          /* functions */
 
-#if defined(HAVE_STRERROR)
+#ifdef HAVE_STRERROR
    extern char *strerror OF((int));
 #  define zstrerror(errnum) strerror(errnum)
 #else
@@ -1021,7 +1021,7 @@ typedef unsigned long  ulg;
 #define zmemzero(dest, len) Com_Memset(dest, 0, len)
 
 /* Diagnostic functions */
-#if defined(_ZIP_DEBUG_)
+#ifdef _ZIP_DEBUG_
    int z_verbose = 0;
 #  define Assert(cond,msg) assert(cond);
    //{if(!(cond)) Sys_Error(msg);}
@@ -1056,19 +1056,19 @@ static void   zcfree  OF((void *opaque, void *ptr));
 #endif
 
 
-#if !defined(UNZ_BUFSIZE)
+#ifndef UNZ_BUFSIZE
 #define UNZ_BUFSIZE (65536)
 #endif
 
-#if !defined(UNZ_MAXFILENAMEINZIP)
+#ifndef UNZ_MAXFILENAMEINZIP
 #define UNZ_MAXFILENAMEINZIP (256)
 #endif
 
-#if !defined(ALLOC)
-#define ALLOC(size) (Z_Malloc(size))
+#ifndef ALLOC
+# define ALLOC(size) (Z_Malloc(size))
 #endif
-#if !defined(TRYFREE)
-#define TRYFREE(p) {if (p) Z_Free(p);}
+#ifndef TRYFREE
+# define TRYFREE(p) {if (p) Z_Free(p);}
 #endif
 
 #define SIZECENTRALDIRITEM (0x2e)
@@ -1107,14 +1107,14 @@ static int unzlocal_getByte(FILE *fin,int *pi)
 */
 static int unzlocal_getShort (FILE* fin, uLong *pX)
 {
-	short	v;
+	uint16_t	v;
 	if ( fread( &v, sizeof(v), 1, fin ) != 1 )
 	{
 		*pX = 0;
 		return UNZ_ERRNO;
 	}
 
-	*pX = LittleShort(v);
+	*pX = (uint16_t)LittleShort((short)v);
 	return UNZ_OK;
 
 /*
@@ -1139,14 +1139,14 @@ static int unzlocal_getShort (FILE* fin, uLong *pX)
 
 static int unzlocal_getLong (FILE *fin, uLong *pX)
 {
-	int		v;
+	uint32_t	v;
 	if ( fread( &v, sizeof(v), 1, fin ) != 1 )
 	{
 		*pX = 0;
 		return UNZ_ERRNO;
 	}
 
-	*pX = LittleLong(v);
+	*pX = (uint32_t)LittleLong((int)v);
 	return UNZ_OK;
 
 /*
@@ -1212,13 +1212,13 @@ static int strcmpcasenosensitive_internal (const char* fileName1,const char* fil
 }
 
 
-#if defined(CASESENSITIVITYDEFAULT_NO)
+#ifdef  CASESENSITIVITYDEFAULT_NO
 #define CASESENSITIVITYDEFAULTVALUE 2
 #else
 #define CASESENSITIVITYDEFAULTVALUE 1
 #endif
 
-#if !defined(STRCMPCASENOSENTIVEFUNCTION)
+#ifndef STRCMPCASENOSENTIVEFUNCTION
 #define STRCMPCASENOSENTIVEFUNCTION strcmpcasenosensitive_internal
 #endif
 
@@ -1316,6 +1316,7 @@ extern unzFile unzReOpen (const char* path, unzFile file)
 	Com_Memcpy(s, (unz_s*)file, sizeof(unz_s));
 
 	s->file = fin;
+	s->pfile_in_zip_read = NULL;
 	return (unzFile)s;	
 }
 
@@ -1394,7 +1395,7 @@ extern unzFile unzOpen (const char* path)
 	if (unzlocal_getShort(fin,&us.gi.size_comment)!=UNZ_OK)
 		err=UNZ_ERRNO;
 
-	if ((central_pos<us.offset_central_dir+us.size_central_dir) && 
+	if ((us.offset_central_dir > central_pos || us.size_central_dir > central_pos - us.offset_central_dir) && 
 		(err==UNZ_OK))
 		err=UNZ_BADZIPFILE;
 
@@ -1470,15 +1471,6 @@ static void unzlocal_DosDateToTmuDate (uLong ulDosDate, tm_unz* ptm)
 }
 
 /*
-  Unaligned little endian 32 bit fetch
-*/
-static inline uint32_t
-U32_LE(const uint8_t *p)
-{
-  return ((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24);
-}
-
-/*
   Get Info about the current file in the zipfile, with internal only info
 */
 static int unzlocal_GetCurrentFileInfoInternal (unzFile file,
@@ -1515,22 +1507,22 @@ static int unzlocal_GetCurrentFileInfoInternal (unzFile file,
 	//	return UNZ_BADZIPFILE;
 	if ( memcmp( buf, "\x50\x4b\x01\x02", 4 ) != 0 )
 		return UNZ_BADZIPFILE;
-	file_info.version = LittleShort( *(short*)(buf+4) );
-	file_info.version_needed  = LittleShort( *(short*)(buf+6) );
-	file_info.flag = LittleShort( *(short*)(buf+8) );
-	file_info.compression_method = LittleShort( *(short*)(buf+10) );
-	file_info.dosDate = LittleLong( *(int*)(buf+12) );
+	file_info.version = (uint16_t)LittleShort( *(short*)(buf+4) );
+	file_info.version_needed  = (uint16_t)LittleShort( *(short*)(buf+6) );
+	file_info.flag = (uint16_t)LittleShort( *(short*)(buf+8) );
+	file_info.compression_method = (uint16_t)LittleShort( *(short*)(buf+10) );
+	file_info.dosDate = (uint32_t)LittleLong( *(int*)(buf+12) );
 	unzlocal_DosDateToTmuDate( file_info.dosDate, &file_info.tmu_date );
-	file_info.crc = LittleLong( *(int*)(buf+16) );
-	file_info.compressed_size = LittleLong( *(int*)(buf+20) );
-	file_info.uncompressed_size = LittleLong( *(int*)(buf+24) );
-	file_info.size_filename = LittleShort( *(short*)(buf+28) );
-	file_info.size_file_extra = LittleShort( *(short*)(buf+30) );
-	file_info.size_file_comment = LittleShort( *(short*)(buf+32) );
-	file_info.disk_num_start = LittleShort( *(short*)(buf+34) );
-	file_info.internal_fa = LittleShort( *(short*)(buf+36) );
-	file_info.external_fa = U32_LE((uint8_t *)buf + 38); //LittleLong( *(int*)(buf+38) );
-	file_info_internal.offset_curfile = U32_LE((uint8_t *)buf + 42); //LittleLong( *(int*)(buf+42) );
+	file_info.crc = (uint32_t)LittleLong( *(int*)(buf+16) );
+	file_info.compressed_size = (uint32_t)LittleLong( *(int*)(buf+20) );
+	file_info.uncompressed_size = (uint32_t)LittleLong( *(int*)(buf+24) );
+	file_info.size_filename = (uint16_t)LittleShort( *(short*)(buf+28) );
+	file_info.size_file_extra = (uint16_t)LittleShort( *(short*)(buf+30) );
+	file_info.size_file_comment = (uint16_t)LittleShort( *(short*)(buf+32) );
+	file_info.disk_num_start = (uint16_t)LittleShort( *(short*)(buf+34) );
+	file_info.internal_fa = (uint16_t)LittleShort( *(short*)(buf+36) );
+	file_info.external_fa = (uint32_t)LittleLong( *(int*)(buf+38) );
+	file_info_internal.offset_curfile = (uint32_t)LittleLong( *(int*)(buf+42) );
 #else
 
 	/* we check the magic */
@@ -1868,6 +1860,10 @@ static int unzlocal_CheckCurrentFileCoherencyHeader (unz_s* s, uInt* piSizeVar,
 			(s->cur_file_info.compression_method!=Z_DEFLATED))
 		err=UNZ_BADZIPFILE;
 
+	if ((err==UNZ_OK) && (s->cur_file_info.compression_method==0) &&
+			(s->cur_file_info.compressed_size != s->cur_file_info.uncompressed_size))
+		err=UNZ_BADZIPFILE;
+
 	if (unzlocal_getLong(s->file,&uData) != UNZ_OK) /* date/time */
 		err=UNZ_ERRNO;
 
@@ -2077,6 +2073,9 @@ extern int unzReadCurrentFile  (unzFile file, void *buf, unsigned len)
 				uDoCopy = pfile_in_zip_read_info->stream.avail_out ;
 			else
 				uDoCopy = pfile_in_zip_read_info->stream.avail_in ;
+
+			if (uDoCopy == 0)
+				return UNZ_BADZIPFILE;
 				
 			for (i=0;i<uDoCopy;i++)
 				*(pfile_in_zip_read_info->stream.next_out+i) =
@@ -2224,9 +2223,10 @@ extern int unzGetLocalExtrafield (unzFile file,void *buf,unsigned len)
 			  pfile_in_zip_read_info->pos_local_extrafield,SEEK_SET)!=0)
 		return UNZ_ERRNO;
 
-	if (fread(buf,(uInt)size_to_read,1,pfile_in_zip_read_info->file)!=1)
+	if (fread(buf,read_now,1,pfile_in_zip_read_info->file)!=1)
 		return UNZ_ERRNO;
 
+	pfile_in_zip_read_info->pos_local_extrafield += read_now;
 	return (int)read_now;
 }
 
@@ -2449,7 +2449,7 @@ static  void inflate_codes_free OF((
    subject to change. Applications should only use zlib.h.
  */
 
-#if !defined(_INFUTIL_H)
+#ifndef _INFUTIL_H
 #define _INFUTIL_H
 
 typedef enum {
@@ -2728,7 +2728,7 @@ int inflate_blocks(inflate_blocks_statef *s, z_streamp z, int r)
     case TABLE:
       NEEDBITS(14)
       s->sub.trees.table = t = (uInt)b & 0x3fff;
-#if !defined(PKZIP_BUG_WORKAROUND)
+#ifndef PKZIP_BUG_WORKAROUND
       if ((t & 0x1f) > 29 || ((t >> 5) & 0x1f) > 29)
       {
         s->mode = BAD;
@@ -3325,7 +3325,7 @@ int inflate_trees_dynamic(uInt nl, uInt nd, uInt *c, uInt *bl, uInt *bd, inflate
     if (r == Z_DATA_ERROR)
       z->msg = (char*)"oversubscribed distance tree";
     else if (r == Z_BUF_ERROR) {
-#if defined(PKZIP_BUG_WORKAROUND)
+#ifdef PKZIP_BUG_WORKAROUND
       r = Z_OK;
     }
 #else
@@ -3768,7 +3768,7 @@ int inflate_codes(inflate_blocks_statef *s, z_streamp z, int r)
   while (1) switch (c->mode)
   {             /* waiting for "i:"=input, "o:"=output, "x:"=nothing */
     case START:         /* x: set up for LEN */
-#if !defined(SLOW)
+#ifndef SLOW
       if (m >= 258 && n >= 10)
       {
         UPDATE
@@ -3902,7 +3902,7 @@ int inflate_codes(inflate_blocks_statef *s, z_streamp z, int r)
       r = Z_STREAM_ERROR;
       LEAVE
   }
-#if defined(NEED_DUMMY_RETURN)
+#ifdef NEED_DUMMY_RETURN
   return Z_STREAM_ERROR;  /* Some dumb compilers complain without this */
 #endif
 }
@@ -4252,7 +4252,7 @@ int inflate(z_streamp z, int f)
     default:
       return Z_STREAM_ERROR;
   }
-#if defined(NEED_DUMMY_RETURN)
+#ifdef NEED_DUMMY_RETURN
   return Z_STREAM_ERROR;  /* Some dumb compilers complain without this */
 #endif
 }

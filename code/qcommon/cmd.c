@@ -265,7 +265,7 @@ Cbuf_ExecuteText(cbufExec_t exec_when, const qchar *text)
       else
       {
         Cbuf_Execute();
-        Com_DPrintf(S_COLOR_YELLOW "EXEC_NOW %s\n", cmd_text.data);
+        Com_DPrintf(S_COLOR_YELLOW "EXEC_NOW %.*s\n", cmd_text.cursize, (const qchar *)cmd_text.data);
       }
 
       break;
