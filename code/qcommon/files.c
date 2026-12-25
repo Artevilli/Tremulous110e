@@ -33,6 +33,14 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "qcommon.h"
 #include "unzip.h"
 
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+extern qchar **environ;
+#endif
 
 /*
 =============================================================================
@@ -363,6 +371,9 @@ typedef struct
   handleOwner_t owner;
   qint pakIndex;
   pack_t *pak;
+#if !defined(_WIN32)
+  pid_t pid; //child process at the other end of the pipe
+#endif
 }
 fileHandleData_t;
 
@@ -646,7 +657,7 @@ Check whether the string contains stuff like "../" to prevent directory traversa
 and return qtrue if it does.
 ================
 */
-static qbool
+qbool
 FS_CheckDirTraversal(const qchar *checkdir)
 {
   if (strstr(checkdir, "../") || strstr(checkdir, "..\\"))
@@ -6789,11 +6800,24 @@ FS_GetHomePath(void)
   return FS_GetBasePath();
 }
 
-fileHandle_t FS_PipeOpenWrite(const qchar *cmd, const qchar *filename)
+#if !defined(_WIN32)
+/*
+=================
+FS_PipeOpenWrite
+
+Starts a program without involving the shell and returns a handle that writes to its input.
+Its messages go to "<filename>-log.txt".
+=================
+*/
+fileHandle_t
+FS_PipeOpenWrite(const qchar **argv, const qchar *filename)
 {
+  posix_spawn_file_actions_t actions;
   fileHandleData_t *fd;
   fileHandle_t f;
   const qchar *ospath;
+  qint fds[2], err;
+  pid_t pid;
 
   if (!fs_searchpaths)
   {
@@ -6823,16 +6847,30 @@ fileHandle_t FS_PipeOpenWrite(const qchar *cmd, const qchar *filename)
     return FS_INVALID_HANDLE;
   }
 
-#if defined(_WIN32)
-  fd->handleFiles.file.o = _popen(cmd, "wb");
-#else
-  fd->handleFiles.file.o = popen(cmd, "w");
-#endif
-
-  if (fd->handleFiles.file.o == NULL)
+  if (pipe(fds) != 0)
   {
     return FS_INVALID_HANDLE;
   }
+
+  //the program must not hold the writing end itself or it will never see the end of its input
+  fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+
+  posix_spawn_file_actions_init(&actions);
+  posix_spawn_file_actions_adddup2(&actions, fds[0], STDIN_FILENO);
+  posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, va("%s-log.txt", ospath), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  err = posix_spawnp(&pid, argv[0], &actions, NULL, (qchar *const *)argv, environ);
+  posix_spawn_file_actions_destroy(&actions);
+  close(fds[0]);
+
+  if (err != 0)
+  {
+    Com_Printf(S_COLOR_ERROR "Couldn't start %s: %s\n", argv[0], strerror(err));
+    close(fds[1]);
+    return FS_INVALID_HANDLE;
+  }
+
+  fd->handleFiles.file.o = fdopen(fds[1], "w");
+  fd->pid = pid;
 
   Q_strncpyz(fd->name, filename, sizeof(fd->name));
   fd->handleSync = qfalse;
@@ -6843,27 +6881,12 @@ fileHandle_t FS_PipeOpenWrite(const qchar *cmd, const qchar *filename)
 void
 FS_PipeClose(fileHandle_t f)
 {
-  if (!fs_searchpaths)
-  {
-    Com_Error(ERR_FATAL, "Filesystem call made without initialization");
-  }
+  const pid_t pid = fsh[f].pid;
 
-  if (fsh[f].zipFile)
-  {
-    return;
-  }
-
-  if (fsh[f].handleFiles.file.o)
-  {
-#if defined(_WIN32)
-    _pclose(fsh[f].handleFiles.file.o);
-#else
-    pclose(fsh[f].handleFiles.file.o);
-#endif
-  }
-
-  Com_Memset(&fsh[f], 0, sizeof(fsh[f]));
+  FS_FCloseFile(f);
+  waitpid(pid, NULL, 0);
 }
+#endif
 
 /*
 =================

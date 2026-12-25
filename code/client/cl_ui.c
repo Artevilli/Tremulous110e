@@ -815,6 +815,7 @@ static intptr_t CL_UISystemCalls( intptr_t *args ) {
 		return 0;
 
 	case UI_R_ADDPOLYTOSCENE:
+		VM_CHECKBOUNDS3( uivm, args[3], args[2], sizeof( polyVert_t ) );
 		re.AddPolyToScene( args[1], args[2], VMA(3), 1 );
 		return 0;
 
@@ -984,6 +985,7 @@ static intptr_t CL_UISystemCalls( intptr_t *args ) {
 		return 0;	
 
 	case UI_R_REGISTERFONT:
+		VM_CHECKBOUNDS( uivm, args[3], sizeof( fontInfo_t ) );
 		re.RegisterFont( VMA(1), args[2], VMA(3));
 		return 0;
 

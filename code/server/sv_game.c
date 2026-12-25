@@ -26,6 +26,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #if !defined(USE_JAVA)
 
 #include "../botlib/botlib.h"
+//use when bot console messages are linked
+//#include "../botlib/be_ai_chat.h"
 
 botlib_export_t	*botlib_export;
 
@@ -489,6 +491,35 @@ SV_GetValue(qchar *value, qint valueSize, const qchar *key)
   return qfalse;
 }
 
+#if 0 //use when bot console messages are linked
+static const bot_consolemessage_qvm_t *botConsoleMessage;
+
+/*
+====================
+SV_BotStringSize
+
+The game doesn't tell us the size of the string it wants synonyms replaced in,
+but it is usually a part of the last console message it asked for.
+Any other string is not allowed to grow.
+====================
+*/
+static qint
+SV_BotStringSize(const qchar *s)
+{
+  if (botConsoleMessage)
+  {
+    const qchar *end = botConsoleMessage->message + sizeof(botConsoleMessage->message);
+
+    if (s >= botConsoleMessage->message && s < end)
+    {
+      return end - s;
+    }
+  }
+
+  return strlen(s) + 1;
+}
+#endif
+
 /*
 ====================
 SV_GameSystemCalls
@@ -948,6 +979,9 @@ static void
 SV_InitGameVM(qbool restart)
 {
   qint i;
+
+  //clear when bot console messages are linked
+  //botConsoleMessage = NULL;
 
   //clear physics interaction links
   SV_ClearWorld();

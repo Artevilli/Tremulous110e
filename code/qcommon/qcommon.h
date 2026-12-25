@@ -939,6 +939,8 @@ FS_IsPureChecksum(qint sum);
 
 qbool
 FS_InvalidGameDir(const qchar *gamedir);
+qbool
+FS_CheckDirTraversal(const qchar *checkdir);
 qbool FS_ComparePaks( qchar *neededpaks, qint len, qbool dlstring );
 
 void FS_Rename( const qchar *from, const qchar *to );
@@ -990,10 +992,12 @@ qbool
 FS_CreatePath(const qchar *ospath);
 
 //AVI pipes
+#if !defined(_WIN32)
 fileHandle_t
-FS_PipeOpenWrite(const qchar *cmd, const qchar *filename);
+FS_PipeOpenWrite(const qchar **argv, const qchar *filename);
 void
 FS_PipeClose(fileHandle_t f);
+#endif
 
 const qbool
 FS_VerifyPak(const qchar *pak);
