@@ -24,6 +24,8 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "../qcommon/qcommon.h"
 #include "server.h"
 
+#define MAX_NETCHAN_QUEUE 64
+
 
 /*
 ==============
@@ -179,6 +181,7 @@ SV_Netchan_FreeQueue(client_t *client)
 
   client->netchan_start_queue = NULL;
   client->netchan_end_queue = &client->netchan_start_queue;
+  client->netchan_queue_len = 0;
 }
 
 /*
@@ -214,6 +217,7 @@ SV_Netchan_TransmitNextInQueue(client_t *client)
     Com_DPrintf("#462 Netchan_TransmitNextFragment: remaining queued message\n");
   }
 
+  client->netchan_queue_len--;
   Z_Free(netbuf);
 }
 
@@ -258,6 +262,12 @@ SV_Netchan_Transmit(client_t *client, msg_t *msg)
 
   if (client->netchan.unsentFragments || client->netchan_start_queue)
   {
+    if (client->netchan_queue_len >= MAX_NETCHAN_QUEUE)
+    {
+      Com_DPrintf("SV_Netchan_Transmit: netchan queue limit reached for %s\n", client->name);
+      return;
+    }
+
     netchan_buffer_t *netbuf;
 
     Com_DPrintf("#462 SV_Netchan_Transmit: unsent fragments, stacked\n");
@@ -276,6 +286,7 @@ SV_Netchan_Transmit(client_t *client, msg_t *msg)
     //insert it in the queue, the message will be encoded and sent later
     *client->netchan_end_queue = netbuf;
     client->netchan_end_queue = &(*client->netchan_end_queue)->next;
+    client->netchan_queue_len++;
   }
   else
   {

@@ -626,7 +626,7 @@ SVC_BucketForAddress(const netadr_t *address, qint burst, qint period)
     interval = now - bucket->rate.lastTime;
 
     //reclaim expired buckets
-    if (bucket->type != NA_BAD && (unsigned)interval > (bucket->rate.burst * period))
+    if (bucket->type != NA_BAD && period > 0 && (uint64_t)(unsigned)interval > (uint64_t)bucket->rate.burst * (unsigned)period)
     {
       if (bucket->prev != NULL)
       {
@@ -1249,7 +1249,7 @@ SVC_ConnectionlessPacket(const netadr_t *from, msg_t *msg)
   MSG_BeginReadingOOB(msg);
   MSG_ReadLong(msg); //skip -1 marker
 
-  if (!memcmp("connect ", msg->data + 4, 8))
+  if (msg->cursize >= 12 && !memcmp("connect ", msg->data + 4, 8))
   {
     //if we assume 200% compression ratio on userinfo
     if (msg->cursize > MAX_INFO_STRING * 2)
@@ -2044,7 +2044,7 @@ SV_SendQueuedPackets(void)
     timeVal = delayT;
   }
 
-  if (sv_dlRate->integer)
+  if (sv_dlRate->integer > 0)
   {
     //rate limiting, imprecise for high dl rates
     dlStart = Sys_Milliseconds();

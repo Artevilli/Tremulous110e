@@ -358,13 +358,13 @@ SV_SetTLD(qchar *str, const netadr_t *from, qbool isLAN)
     ipdb_loaded = SV_LoadIP4DB("ip4db.dat");
   }
 
-  if (!ipdb_range)
+  if (!ipdb_range || num_tlds <= 0)
   {
     return;
   }
 
   lo = 0;
-  hi = num_tlds;
+  hi = num_tlds - 1;
 
   //big-endian to host-endian
 #if defined(Q3_LITTLE_ENDIAN)
@@ -1589,6 +1589,11 @@ SV_BeginDownload_f(client_t *cl)
     return;
   }
 
+  if (SVC_RateLimit(&cl->dl_rate, 2, 1000))
+  {
+    return;
+  }
+
   //kill any existing download
   SV_CloseDownload(cl);
 
@@ -2437,7 +2442,7 @@ SV_ExecuteClientCommand(client_t *cl, const qchar *s)
 
  //applying flood protection only to "CS_ACTIVE" clients leaves too much room for abuse, extending this flood protection to clients pre CS_ACTIVE should not cause any issues, as the download-commands are handled within the engine and floodprotect only filters calls to the qvm
   isBot = cl->netchan.remoteAddress.type == NA_BOT ? qtrue:qfalse;
-  bFloodProtect = !isBot; //&& cl->state >= CS_ACTIVE;
+  bFloodProtect = !isBot; //&& cl->state >= CS_PRIMED;
 
   //see if it is a server level command
   for(ucmd = ucmds;ucmd->name;ucmd++)
@@ -2446,7 +2451,7 @@ SV_ExecuteClientCommand(client_t *cl, const qchar *s)
     {
       if (ucmd->func == SV_UpdateUserinfo_f)
       {
-        if (bFloodProtect)
+        if (!isBot)
         {
           if (SVC_RateLimit(&cl->info_rate, 5, 1000))
           {
@@ -2454,9 +2459,17 @@ SV_ExecuteClientCommand(client_t *cl, const qchar *s)
           }
         }
       }
-      else if (ucmd->func == SV_PrintLocations_f && !sv_clientTLD->integer)
+      else if (ucmd->func == SV_PrintLocations_f)
       {
-        continue; //bypass this command to the gamecode
+        if (!sv_clientTLD->integer)
+        {
+          continue; //bypass this command to the gamecode
+        }
+
+        if (bFloodProtect && SV_FloodProtect(cl))
+        {
+          return qtrue;
+        }
       }
 
       ucmd->func(cl);

@@ -261,6 +261,7 @@ client_s
   //TTimo - queuing outgoing fragmented messages to send them properly, without udp packet bursts in case large fragmented messages are stacking up buffer them into this queue, and hand them out to netchan as needed
   netchan_buffer_t *netchan_start_queue;
   netchan_buffer_t **netchan_end_queue;
+  qint netchan_queue_len;
 
   qint oldServerTime;
   qbool csUpdated[MAX_CONFIGSTRINGS];
@@ -269,6 +270,7 @@ client_s
   //flood protection
   rateLimit_t cmd_rate;
   rateLimit_t info_rate;
+  rateLimit_t dl_rate;
   rateLimit_t gamestate_rate;
 
   //client can decode long strings

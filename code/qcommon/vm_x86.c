@@ -2488,7 +2488,7 @@ EmitAlign(qint align)
   qint i;
   qint n;
 
-  n = compiledOfs & (align - 1);
+  n = (align - compiledOfs) & (align - 1);
 
   for(i = 0;i < n;i++)
   {
@@ -3158,8 +3158,14 @@ EmitFloatJump(instruction_t *i, qint op, qint addr, qint shouldNaNCheck)
 static void
 EmitPSOFFunc(vm_t *vm)
 {
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_SUB, R_ESP | R_REX, 40);
+#endif
   mov_rx_ptr(R_EAX, &badStackPtr); //mov eax, &badStackPtr
   EmitString("FF 10"); //call [eax]
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_ADD, R_ESP | R_REX, 40);
+#endif
   emit_ret(); //ret
 }
 
@@ -3167,8 +3173,14 @@ EmitPSOFFunc(vm_t *vm)
 static void
 EmitOSOFFunc(vm_t *vm)
 {
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_SUB, R_ESP | R_REX, 40);
+#endif
   mov_rx_ptr(R_EAX, &badOpStackPtr); //mov eax, &badOpStackPtr
   EmitString("FF 10"); //call [eax]
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_ADD, R_ESP | R_REX, 40);
+#endif
   emit_ret(); //ret
 }
 
@@ -3176,8 +3188,14 @@ EmitOSOFFunc(vm_t *vm)
 static void
 EmitBADJFunc(vm_t *vm)
 {
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_SUB, R_ESP | R_REX, 40);
+#endif
   mov_rx_ptr(R_EAX, &badJumpPtr); //mov eax, &badJumpPtr
   EmitString("FF 10"); //call [eax]
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_ADD, R_ESP | R_REX, 40);
+#endif
   emit_ret(); //ret
 }
 
@@ -3185,8 +3203,14 @@ EmitBADJFunc(vm_t *vm)
 static void
 EmitERRJFunc(vm_t *vm)
 {
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_SUB, R_ESP | R_REX, 40);
+#endif
   mov_rx_ptr(R_EAX, &errJumpPtr); //mov eax, &errJumpPtr
   EmitString("FF 10"); //call [eax]
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_ADD, R_ESP | R_REX, 40);
+#endif
   emit_ret(); //ret
 }
 
@@ -3194,8 +3218,14 @@ EmitERRJFunc(vm_t *vm)
 static void
 EmitDATRFunc(vm_t *vm)
 {
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_SUB, R_ESP | R_REX, 40);
+#endif
   mov_rx_ptr(R_EAX, &badDataReadPtr); //mov eax, &badDataReadPtr
   EmitString("FF 10"); //call [eax]
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_ADD, R_ESP | R_REX, 40);
+#endif
   emit_ret(); //ret
 }
 
@@ -3203,8 +3233,14 @@ EmitDATRFunc(vm_t *vm)
 static void
 EmitDATWFunc(vm_t *vm)
 {
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_SUB, R_ESP | R_REX, 40);
+#endif
   mov_rx_ptr(R_EAX, &badDataWritePtr); //mov eax, &badDataWritePtr
   EmitString("FF 10"); //call [eax]
+#if idx64 && defined(_WIN32)
+  emit_op_rx_imm32(X_ADD, R_ESP | R_REX, 40);
+#endif
   emit_ret(); //ret
 }
 
