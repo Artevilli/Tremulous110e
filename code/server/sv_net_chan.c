@@ -79,16 +79,19 @@ SV_Netchan_Encode(client_t *client, msg_t *msg, const qchar *clientCommandString
       index = 0;
     }
 
-    if (string[index] > 127 || string[index] == '%')
+    if (string[index])
     {
-      key ^= '.' << (i & 1);
-    }
-    else
-    {
-      key ^= string[index] << (i & 1);
-    }
+      if (string[index] > 127 || string[index] == '%')
+      {
+        key ^= '.' << (i & 1);
+      }
+      else
+      {
+        key ^= string[index] << (i & 1);
+      }
 
-    index++;
+      index++;
+    }
 
     //encode the data with this key
     *(msg->data + i) = *(msg->data + i) ^ key;
@@ -146,16 +149,19 @@ SV_Netchan_Decode(client_t *client, msg_t *msg)
       index = 0;
     }
 
-    if (string[index] > 127 || string[index] == '%')
+    if (string[index])
     {
-      key ^= '.' << (i & 1);
-    }
-    else
-    {
-      key ^= string[index] << (i & 1);
-    }
+      if (string[index] > 127 || string[index] == '%')
+      {
+        key ^= '.' << (i & 1);
+      }
+      else
+      {
+        key ^= string[index] << (i & 1);
+      }
 
-    index++;
+      index++;
+    }
 
     //decode the data with this key
     *(msg->data + i) = *(msg->data + i) ^ key;
@@ -259,6 +265,12 @@ void
 SV_Netchan_Transmit(client_t *client, msg_t *msg)
 {
   MSG_WriteByte(msg, svc_EOF);
+
+  if (msg->overflowed || msg->cursize > MAX_MSGLEN)
+  {
+    Com_Printf("WARNING: SV_Netchan_Transmit: msg overflowed (%i) for %s\n", msg->cursize, client->name);
+    return;
+  }
 
   if (client->netchan.unsentFragments || client->netchan_start_queue)
   {

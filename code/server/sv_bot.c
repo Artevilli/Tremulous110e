@@ -193,6 +193,11 @@ BotImport_DebugPolygonCreate(qint color, qint numPoints, vec3_t *points)
     return 0;
   }
 
+  if (numPoints < 0 || numPoints > (qint)ARRAY_LEN(poly->points) || (numPoints > 0 && !points))
+  {
+    return 0;
+  }
+
   for(i = 1;i < bot_maxdebugpolys;i++)
   {
     if (!debugpolygons[i].inuse)
@@ -210,7 +215,11 @@ BotImport_DebugPolygonCreate(qint color, qint numPoints, vec3_t *points)
   poly->inuse = qtrue;
   poly->color = color;
   poly->numPoints = numPoints;
-  Com_Memcpy(poly->points, points, numPoints * sizeof(vec3_t));
+
+  if (numPoints > 0)
+  {
+    Com_Memcpy(poly->points, points, numPoints * sizeof(vec3_t));
+  }
   //
   return i;
 }
@@ -231,7 +240,12 @@ BotImport_DebugPolygonShow(qint id, qint color, qint numPoints, vec3_t *points)
     return;
   }
 
-  if ((unsigned) id >= bot_maxdebugpolys)
+  if ((unsigned)id >= bot_maxdebugpolys)
+  {
+    return;
+  }
+
+  if (numPoints < 0 || numPoints > (qint)ARRAY_LEN(poly->points) || (numPoints > 0 && !points))
   {
     return;
   }
@@ -240,7 +254,11 @@ BotImport_DebugPolygonShow(qint id, qint color, qint numPoints, vec3_t *points)
   poly->inuse = qtrue;
   poly->color = color;
   poly->numPoints = numPoints;
-  Com_Memcpy(poly->points, points, numPoints * sizeof(vec3_t));
+
+  if (numPoints > 0)
+  {
+    Com_Memcpy(poly->points, points, numPoints * sizeof(vec3_t));
+  }
 }
 
 

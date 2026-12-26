@@ -329,6 +329,8 @@ dump_nodes(const filter_node_t *node, qint level, qint skip_tagged, FILE *f)
       }
       else
       {
+        const qchar *key = node->is_fname ? "fname":node->p1;
+
         //do not print default action for strings
         if (node->fop == FOP_EQ)
         {
@@ -339,16 +341,16 @@ dump_nodes(const filter_node_t *node, qint level, qint skip_tagged, FILE *f)
         {
           if (node->is_quoted)
           {
-            n = Com_sprintf(buf, sizeof(buf), "%s %s\"%s\"", node->p1, s, node->p2.string);
+            n = Com_sprintf(buf, sizeof(buf), "%s %s\"%s\"", key, s, node->p2.string);
           }
           else
           {
-            n = Com_sprintf(buf, sizeof(buf), "%s %s%s", node->p1, s, node->p2.string);
+            n = Com_sprintf(buf, sizeof(buf), "%s %s%s", key, s, node->p2.string);
           }
         }
         else
         {
-          n = Com_sprintf(buf, sizeof(buf), "%s %s%i", node->p1, s, node->p2.integer);
+          n = Com_sprintf(buf, sizeof(buf), "%s %s%i", key, s, node->p2.integer);
         }
       }
 
@@ -412,26 +414,18 @@ walk_nodes(const filter_node_t *node)
 static void
 tag_from(filter_node_t *node)
 {
+  filter_node_t *child;
+
   if (node == NULL)
   {
     return;
   }
 
-  //current node
   node->tagged = 1;
 
-  //child nodes
-  node = node->child;
-
-  while(node != NULL)
+  for(child = node->child;child != NULL;child = child->next)
   {
-    if (node->child)
-    {
-      tag_from(node->child);
-    }
-
-    node->tagged = 1;
-    node = node->next;
+    tag_from(child);
   }
 }
 
@@ -723,11 +717,7 @@ parse_section(const qchar *text, qint level, filter_node_t **root, qbool in_scop
         //"drop" action can have empty message (defaults to "Banned.")
         if (/*fop == FOP_DROP && */ (com_tokentype == TK_NEWLINE || com_tokentype == TK_EOF || *v0 == '}'))
         {
-          if (com_tokentype == TK_NEWLINE || com_tokentype == TK_EOF)
-          {
-            v0 = "";
-          }
-
+          v0 = "";
           text = back; //restore backup
         }
         else
@@ -1194,7 +1184,7 @@ Q_AddTime(qtime_t *qtime, unsigned qint n)
 
 /*Add months to specified date*/
 static void
-Q_AddDate(qtime_t *qtime, qint n)
+Q_AddDate(qtime_t *qtime, unsigned n)
 {
   unsigned md[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
   unsigned year;
@@ -1206,7 +1196,10 @@ Q_AddDate(qtime_t *qtime, qint n)
   month = qtime->tm_mon;
   day = qtime->tm_mday;
 
-  last = (day == md[month]);
+  if (month >= 12)
+  {
+    month = 0;
+  }
 
   if (IS_LEAP(year))
   {
@@ -1217,11 +1210,22 @@ Q_AddDate(qtime_t *qtime, qint n)
     md[1] = 28;
   }
 
+  last = (day == md[month]);
+
   n += month;
   month = n % 12;
   n -= month;
   n /= 12;
   year += n;
+
+  if (IS_LEAP(year))
+  {
+    md[1] = 29;
+  }
+  else
+  {
+    md[1] = 28;
+  }
 
   if (last)
   {
@@ -1256,7 +1260,6 @@ SV_AddFilter_f(void)
   const qchar *reason;
   qtime_t t;
   qint i;
-  qint n;
   qint keys;
 
   if (!sv_filter->string[0])
@@ -1329,55 +1332,93 @@ SV_AddFilter_f(void)
           return;
         }
 
-        n = 0;
-
-        while(*v >= '0' && *v <= '9')
         {
-          n = n * 10 + (*v++ - '0');
-        }
+          unsigned un = 0;
 
-        switch(*v)
-        {
-          case
-          '\0':
-            Q_AddTime(&t, n);
-            break;
+          while(*v >= '0' && *v <= '9')
+          {
+            if (un > (UINT_MAX - 9u) / 10u)
+            {
+              Com_Printf(S_COLOR_YELLOW "duration value overflow\n");
+              return;
+            }
 
-          case
-          'H':
+            un = un * 10u + (unsigned)(*v++ - '0');
+          }
 
-          case
-          'h':
-            Q_AddTime(&t, n * 60);
-            break;
+          switch(*v)
+          {
+            case
+            '\0':
+              if (un > (unsigned)INT_MAX)
+              {
+                Com_Printf(S_COLOR_YELLOW "duration value overflow\n");
+                return;
+              }
 
-          case
-          'D':
+              Q_AddTime(&t, (qint)un);
+              break;
 
-          case
-          'd':
-            Q_AddTime(&t, n * 24 * 60);
-            break;
+            case
+            'H':
 
-          case
-          'W':
+            case
+            'h':
+              if (un > (unsigned)(INT_MAX / 60))
+              {
+                Com_Printf(S_COLOR_YELLOW "duration value overflow\n");
+                return;
+              }
 
-          case
-          'w':
-            Q_AddTime(&t, n * 24 * 7 * 60);
-            break;
+              Q_AddTime(&t, (qint)(un * 60u));
+              break;
 
-          case
-          'M':
+            case
+            'D':
 
-          case
-          'm':
-            Q_AddDate(&t, n);
-            break;
+            case
+            'd':
+              if (un > (unsigned)(INT_MAX / (24 * 60)))
+              {
+                Com_Printf(S_COLOR_YELLOW "duration value overflow\n");
+                return;
+              }
 
-          default:
-            Com_Printf(S_COLOR_YELLOW "unsupported date suffix '%c'\n", *v);
-            return;
+              Q_AddTime(&t, (qint)(un * 24u * 60u));
+              break;
+
+            case
+            'W':
+
+            case
+            'w':
+              if (un > (unsigned)(INT_MAX / (24 * 7 * 60)))
+              {
+                Com_Printf(S_COLOR_YELLOW "duration value overflow\n");
+                return;
+              }
+
+              Q_AddTime(&t, (qint)(un * 24u * 7u * 60u));
+              break;
+
+            case
+            'M':
+
+            case
+            'm':
+              if (un > 12000u)
+              {
+                Com_Printf(S_COLOR_YELLOW "duration value overflow\n");
+                return;
+              }
+
+              Q_AddDate(&t, un);
+              break;
+
+            default:
+              Com_Printf(S_COLOR_YELLOW "unsupported date suffix '%c'\n", *v);
+              return;
+          }
         }
 
         Com_sprintf(date, sizeof(date), " date \"%04i-%02i-%02i %02i:%02i\"", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min);
@@ -1406,7 +1447,7 @@ SV_AddFilter_f(void)
   //add default key(s)
   if (!keys)
   {
-    Com_sprintf(buf, sizeof(cmd), " ip \"%s\"", Info_ValueForKeyToken("ip"));
+    Com_sprintf(buf, sizeof(buf), " ip \"%s\"", Info_ValueForKeyToken("ip"));
     Q_strcat(cmd, sizeof(cmd), buf);
   }
 

@@ -61,10 +61,16 @@ SV_GetPlayerByHandle(void)
 
   s = Cmd_Argv(1);
 
+  if (!s[0])
+  {
+    Com_Printf("No player specified.\n");
+    return NULL;
+  }
+
   //check whether this is a numeric player handle
   for(i = 0;s[i] >= '0' && s[i] <= '9';i++);
 	
-  if (!s[i])
+  if (i > 0 && !s[i])
   {
     const qint plid = Q_atoi(s);
 
@@ -136,6 +142,12 @@ SV_GetPlayerByNum(void)
   }
 
   s = Cmd_Argv(1);
+
+  if (!s[0])
+  {
+    Com_Printf("No player specified.\n");
+    return NULL;
+  }
 
   for(i = 0;s[i];i++)
   {
@@ -321,17 +333,6 @@ SV_MapRestart_f(void)
 
   //generate a new restartedserverid
   sv.restartedServerId = com_frameTime;
-
-  //if a map_restart occurs while a client is changing maps, we need
-  //to give them the correct time so that when they finish loading
-  //they don't violate the backwards time check in cl_cgame.c
-  for(i = 0;i < sv.maxclients;i++)
-  {
-    if (svs.clients[i].state == CS_PRIMED)
-    {
-      svs.clients[i].oldServerTime = sv.restartTime;
-    }
-  }
 
   //reset all the vm data in place without changing memory allocation note that we do NOT set sv.state = SS_LOADING, so configstrings that had been changed from their default values will generate broadcast updates
   sv.state = SS_LOADING;

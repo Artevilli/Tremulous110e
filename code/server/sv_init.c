@@ -405,15 +405,20 @@ SV_ChangeMaxClients(void)
   oldClients = Hunk_AllocateTempMemory(count * sizeof(client_t));
 
   //copy the clients to hunk memory
-  for(i = 0;i < count;i++)
+  for(i = 0;i < sv.maxclients;i++)
   {
-    if (svs.clients[i].state >= CS_CONNECTED)
+    if (i < count && svs.clients[i].state >= CS_CONNECTED)
     {
       oldClients[i] = svs.clients[i];
     }
     else
     {
-      Com_Memset(&oldClients[i], 0, sizeof(client_t));
+      SV_FreeClient(&svs.clients[i]);
+
+      if (i < count)
+      {
+        Com_Memset(&oldClients[i], 0, sizeof(client_t));
+      }
     }
   }
 
@@ -429,6 +434,11 @@ SV_ChangeMaxClients(void)
     if (oldClients[i].state >= CS_CONNECTED)
     {
       svs.clients[i] = oldClients[i];
+
+      if (!svs.clients[i].netchan_start_queue)
+      {
+        svs.clients[i].netchan_end_queue = &svs.clients[i].netchan_start_queue;
+      }
     }
   }
 
@@ -952,6 +962,17 @@ SV_FinalMessage(const qchar *message)
   qint j;
   client_t *cl;
 
+  for(i = 0;i < sv.maxclients;i++)
+  {
+    cl = &svs.clients[i];
+
+    if (cl->state >= CS_CONNECTED && cl->netchan.remoteAddress.type != NA_LOOPBACK)
+    {
+      SV_SendServerCommand(cl, "print \"%s\n\"\n", message);
+      SV_SendServerCommand(cl, "disconnect \"%s\"", message);
+    }
+  }
+
   //send twice, ignoring rate
   for(j = 0;j < 2;j++)
   {
@@ -961,19 +982,16 @@ SV_FinalMessage(const qchar *message)
 
       if (cl->state >= CS_CONNECTED)
       {
-        //dont send a disconnect to a local client
-        if (cl->netchan.remoteAddress.type != NA_LOOPBACK)
-        {
-          SV_SendServerCommand(cl, "print \"%s\n\"\n", message);
-          SV_SendServerCommand(cl, "disconnect \"%s\"", message);
-        }
+        clientState_t prevState = cl->state;
 
-        if (sv.gameClients != NULL)
+        //force a snapshot to be sent
+        cl->lastSnapshotTime = svs.time - 9999; //generate a snapshot immediately
+        cl->state = CS_ZOMBIE; //skip delta generation
+        SV_SendClientSnapshot(cl);
+
+        if (j == 0)
         {
-          //force a snapshot to be sent
-          cl->lastSnapshotTime = svs.time - 9999; //generate a snapshot immediately
-          cl->state = CS_ZOMBIE; //skip delta generation
-          SV_SendClientSnapshot(cl);
+          cl->state = prevState;
         }
       }
     }

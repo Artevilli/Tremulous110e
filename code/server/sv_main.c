@@ -575,8 +575,22 @@ SVC_BucketForAddress(const netadr_t *address, qint burst, qint period)
   qint i;
   qint n;
 
+#if defined(USE_IPV6)
+  if (address->type != NA_IP && address->type != NA_IP6)
+#else
+  if (address->type != NA_IP)
+#endif
+  {
+    return &dummy;
+  }
+
   for(bucket = bucketHashes[hash], n = 0;bucket;bucket = bucket->next, n++)
   {
+    if (bucket->type != address->type)
+    {
+      continue;
+    }
+
     switch(bucket->type)
     {
       case
@@ -2004,7 +2018,17 @@ SV_RateMsec(const client_t *client)
 #endif
     messageSize += UDPIP_HEADER_SIZE;
 
-  rateMsec = messageSize * 1000 / ((qint)(client->rate * com_timescale->value));
+  {
+    qint scaledRate = (qint)(client->rate * com_timescale->value);
+
+    if (scaledRate < 1)
+    {
+      scaledRate = 1;
+    }
+
+    rateMsec = messageSize * 1000 / scaledRate;
+  }
+
   rate = Sys_Milliseconds() - client->netchan.lastSentTime;
 
   if (rate > rateMsec)

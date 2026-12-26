@@ -490,7 +490,7 @@ SV_AddEntitiesVisibleFromPoint(const vec3_t origin, clientSnapshot_t *frame, sna
           }
         }
 
-        if (l == svEnt->lastCluster)
+        if (l > svEnt->lastCluster)
         {
           continue; //not visible
         }
