@@ -3531,6 +3531,8 @@ Com_GameRestart(qint checksumFeed, qbool clientRestart)
     //reset console command history
     Con_ResetHistory();
 
+    Com_Shutdown();
+
     //shutdown FS early so Cvar_Restart will not reset old game cvars
     FS_Shutdown(qtrue);
 
