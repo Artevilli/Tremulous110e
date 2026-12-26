@@ -302,7 +302,9 @@ static qint GLW_SetMode( qint mode, const qchar *modeFS, qbool fullscreen, qbool
 		flags |= SDL_WINDOW_BORDERLESS;
 	}
 
-	//flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+#ifdef MACOS_X
+	flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
 
 	colorBits = r_colorbits->value;
 
