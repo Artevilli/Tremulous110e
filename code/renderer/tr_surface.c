@@ -254,6 +254,10 @@ static void RB_SurfacePolychain( const srfPoly_t *p ) {
 	qint		i;
 	qint		numv;
 
+	if ( p->numVerts < 3 ) {
+		return;
+	}
+
 #ifdef USE_VBO
 	VBO_Flush();
 #endif
