@@ -64,14 +64,15 @@ static void LAN_LoadCachedServers( void ) {
 	}
 
 	size = 0;
-	FS_Read( &cls.numglobalservers, sizeof(qint), fileIn );
-	FS_Read( &cls.numfavoriteservers, sizeof(qint), fileIn );
-	FS_Read( &size, sizeof(qint), fileIn );
-
-	if ( size == sizeof(cls.globalServers) + sizeof(cls.favoriteServers) ) {
-		FS_Read( &cls.globalServers, sizeof(cls.globalServers), fileIn );
-		FS_Read( &cls.favoriteServers, sizeof(cls.favoriteServers), fileIn );
-	} else {
+	if ( FS_Read( &cls.numglobalservers, sizeof(qint), fileIn ) != sizeof(qint) ||
+		FS_Read( &cls.numfavoriteservers, sizeof(qint), fileIn ) != sizeof(qint) ||
+		FS_Read( &size, sizeof(qint), fileIn ) != sizeof(qint) ||
+		size != (qint)( sizeof(cls.globalServers) + sizeof(cls.favoriteServers) ) ||
+		file_size < (qint)( 3 * sizeof(qint) ) + size ||
+		cls.numglobalservers < 0 || cls.numglobalservers > MAX_GLOBAL_SERVERS ||
+		cls.numfavoriteservers < 0 || cls.numfavoriteservers > MAX_OTHER_SERVERS ||
+		FS_Read( &cls.globalServers, sizeof(cls.globalServers), fileIn ) != sizeof(cls.globalServers) ||
+		FS_Read( &cls.favoriteServers, sizeof(cls.favoriteServers), fileIn ) != sizeof(cls.favoriteServers) ) {
 		cls.numglobalservers = cls.numfavoriteservers = 0;
 		cls.numGlobalServerAddresses = 0;
 	}

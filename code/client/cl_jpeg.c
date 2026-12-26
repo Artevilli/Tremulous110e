@@ -103,7 +103,7 @@ void CL_LoadJPG( const qchar *filename, unsigned qchar **pic, qint *width, qint 
 	unsigned qint row_stride;	/* physical row width in output buffer */
 	unsigned qint pixelcount, memcount;
 	unsigned qint sindex, dindex;
-	byte *out;
+	byte *volatile out = NULL;
 	qint len;
 	union {
 		byte *b;
@@ -140,6 +140,9 @@ void CL_LoadJPG( const qchar *filename, unsigned qchar **pic, qint *width, qint 
 		* We need to clean up the JPEG object, close the input file, and return.
 		*/
 		jpeg_destroy_decompress( &cinfo );
+		if ( out ) {
+			Z_Free( out );
+		}
 		FS_FreeFile( fbuffer.v );
 
 		/* Append the filename to the error for easier debugging */
@@ -206,9 +209,6 @@ void CL_LoadJPG( const qchar *filename, unsigned qchar **pic, qint *width, qint 
 
   out = Z_Malloc( memcount );
 
-  *width = cinfo.output_width;
-  *height = cinfo.output_height;
-
   /* Step 6: while (scan lines remain to be read) */
   /*           jpeg_read_scanlines(...); */
 
@@ -239,11 +239,13 @@ void CL_LoadJPG( const qchar *filename, unsigned qchar **pic, qint *width, qint 
     buf[--dindex] = buf[--sindex];
   } while(sindex);
 
-  *pic = out;
-
   /* Step 7: Finish decompression */
 
   jpeg_finish_decompress(&cinfo);
+
+  *width = cinfo.output_width;
+  *height = cinfo.output_height;
+  *pic = out;
   /* We can ignore the return value since suspension is not possible
    * with the stdio data source.
    */
@@ -321,11 +323,12 @@ init_destination (j_compress_ptr cinfo)
 static boolean empty_output_buffer( j_compress_ptr cinfo )
 {
   my_dest_ptr dest = (my_dest_ptr) cinfo->dest;
+  qint size = dest->size;
   
   jpeg_destroy_compress(cinfo);
   
   // Make crash fatal or we would probably leak memory.
-  Com_Error( ERR_FATAL, "Output buffer for encoded JPEG image has insufficient size of %d bytes", dest->size );
+  Com_Error( ERR_FATAL, "Output buffer for encoded JPEG image has insufficient size of %d bytes", size );
 
   return FALSE;
 }
@@ -464,7 +467,7 @@ size_t CL_SaveJPGToBuffer(byte *buffer, size_t bufSize, qint quality,
 
 void CL_SaveJPG( const qchar *filename, qint quality, qint image_width, qint image_height, byte *image_buffer, qint padding )
 {
-	byte *out;
+	byte *volatile out = NULL;
 	size_t bufSize;
 
 	bufSize = image_width * image_height * 4;
