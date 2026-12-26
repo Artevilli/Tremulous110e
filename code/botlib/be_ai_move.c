@@ -317,6 +317,10 @@ qint BotReachabilityArea(vec3_t origin, qint client)
 		} //end if
 
 		modelnum = AAS_EntityModelindex(bsptrace.ent);
+		if (modelnum < 0 || modelnum >= MAX_MODELS)
+		{
+			return BotFuzzyPointReachabilityArea(origin);
+		}
 		modeltype = modeltypes[modelnum];
 
 		//if standing on a func_plat or func_bobbing then the bot is assumed to be
@@ -3555,5 +3559,3 @@ void BotShutdownMoveAI(void)
 		} //end if
 	} //end for
 } //end of the function BotShutdownMoveAI
-
-
