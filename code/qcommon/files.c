@@ -1918,7 +1918,6 @@ qint
 FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
 {
   const searchpath_t *search;
-  qchar *netpath;
   pack_t *pak;
   fileInPack_t *pakFile;
   directory_t *dir;
@@ -1994,6 +1993,8 @@ FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
       }
       else if (search->dir && search->policy != DIR_DENY)
       {
+        qchar *netpath;
+
         if (search->policy != DIR_STATIC && FS_BannedPakFile(filename))
         {
           continue;
@@ -6152,12 +6153,12 @@ FS_ReferencedPakPureChecksums(qint maxlen)
 
   //last checksum is the encoded number of referenced pk3s
   checksum ^= numPaks;
-  s = Q_stradd(s, va("%i ", checksum));
+  s = Q_stradd(s, va("%i", checksum));
 
   if (s > max)
   {
     //clientside overflow
-    Com_Printf(S_COLOR_YELLOW "WARNING: pure checksum list is too long (%i), you might not be able to play on remote server!\n", (qint)(s - info));
+    Com_Printf(S_COLOR_WARNING "WARNING: pure checksum list is too long (%i), you might not be able to play on remote server!\n", (qint)(s - info));
     *max = '\0';
   }
 

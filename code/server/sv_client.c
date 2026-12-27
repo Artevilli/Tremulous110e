@@ -2121,17 +2121,17 @@ SV_UserinfoChanged(client_t *cl, const qbool updateUserinfo, const qbool runFilt
       cl->rate = 10000; //was 3000
     }
 
-    if (cl->rate < 1000)
-    {
-      cl->rate = 1000;
-    }
-
     if (sv_maxRate->integer)
     {
       if (cl->rate > sv_maxRate->integer)
       {
         cl->rate = sv_maxRate->integer;
       }
+    }
+
+    if (cl->rate < 1001)
+    {
+      cl->rate = 1001;
     }
 
     if (sv_minRate->integer)

@@ -468,9 +468,6 @@ static void SCR_DrawDebugGraph( void )
 	re.DrawStretchPic(x, y - cl_graphheight->integer, 
 		w, cl_graphheight->integer, 0, 0, 0, 0, cls.whiteShader );
 	re.SetColor( NULL );
-	if ( cl_graphheight->integer <= 0 ) {
-		return;
-	}
 
 	for (a=0 ; a<w ; a++)
 	{
