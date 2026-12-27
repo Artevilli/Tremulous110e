@@ -2016,11 +2016,6 @@ FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
     return qfalse;
   }
 
-  if (!filename)
-  {
-    Com_Error(ERR_FATAL, "FS_FOpenFileRead: NULL 'filename' parameter passed\n");
-  }
-
   //
   //search through the path, one element at a time
   //
@@ -2054,6 +2049,8 @@ FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
     }
     else if (search->dir && search->policy != DIR_DENY)
     {
+      qchar *netpath;
+
       if (search->policy != DIR_STATIC && FS_BannedPakFile(filename))
       {
         continue;
