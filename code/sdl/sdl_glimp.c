@@ -274,6 +274,7 @@ static qint GLW_SetMode( qint mode, const qchar *modeFS, qbool fullscreen, qbool
 	// Destroy existing state if it exists
 	if ( SDL_glContext != NULL )
 	{
+		SDL_GL_MakeCurrent( SDL_window, NULL );
 		SDL_GL_DeleteContext( SDL_glContext );
 		SDL_glContext = NULL;
 	}
