@@ -124,7 +124,7 @@ qint com_frameTime;
 static qint com_frameNumber;
 
 qbool com_errorEntered = qfalse;
-qbool com_fullyInitialized = qfalse;
+static qbool com_fullyInitialized = qfalse;
 
 //renderer window states
 qbool gw_minimized = qfalse; //this will always be true for dedicated servers

@@ -995,10 +995,12 @@ FS_SV_FOpenFileWrite(const qchar *filename)
   fileHandle_t f;
   fileHandleData_t *fd;
 
+#if defined(_DEBUG)
   if (!fs_searchpaths)
   {
     Com_Error(ERR_FATAL, "Filesystem call made without initialization");
   }
+#endif
 
   if (!*filename)
   {
@@ -1049,27 +1051,6 @@ FS_SV_FOpenFileWrite(const qchar *filename)
 
 
 /*
-============
-FS_BannedPakFile
-
-Check if file should NOT be loaded from pk3 or pk3dir archives
-============
-*/
-static qbool
-FS_BannedPakFile(const qchar *filename)
-{
-  if (!strcmp(filename, "autoexec.cfg") || !strcmp(filename, Q3CONFIG_CFG))
-  {
-    return qtrue;
-  }
-  else
-  {
-    return qfalse;
-  }
-}
-
-
-/*
 ===========
 FS_SV_FOpenFileRead
 
@@ -1084,10 +1065,12 @@ FS_SV_FOpenFileRead(const qchar *filename, fileHandle_t *fp)
   fileHandle_t f;
   qchar *ospath;
 
+#if defined(_DEBUG)
   if (!fs_searchpaths)
   {
     Com_Error(ERR_FATAL, "Filesystem call made without initialization");
   }
+#endif
 
   //should never happen but for safe
   if (!fp)
@@ -1185,10 +1168,12 @@ FS_SV_Rename(const qchar *from, const qchar *to)
   const qchar *from_ospath;
   const qchar *to_ospath;
 
+#if defined(_DEBUG)
   if (!fs_searchpaths)
   {
     Com_Error(ERR_FATAL, "Filesystem call made without initialization");
   }
+#endif
 
 #if !defined(DEDICATED)
   //don't let sound stutter
@@ -1231,10 +1216,12 @@ FS_Rename(const qchar *from, const qchar *to)
   const qchar *to_ospath;
   FILE *f;
 
+#if defined(_DEBUG)
   if (!fs_searchpaths)
   {
     Com_Error(ERR_FATAL, "Filesystem call made without initialization");
   }
+#endif
 
 #if !defined(DEDICATED)
   //don't let sound stutter
@@ -1393,10 +1380,12 @@ FS_FCloseFile(fileHandle_t f)
 {
   fileHandleData_t *fd;
 
+#if defined(_DEBUG)
   if (!fs_searchpaths)
   {
     Com_Error(ERR_FATAL, "Filesystem call made without initialization");
   }
+#endif
 
   if (f <= 0 || f >= MAX_FILE_HANDLES)
   {
@@ -1473,10 +1462,12 @@ FS_FOpenFileWrite(const qchar *filename)
   fileHandle_t f;
   fileHandleData_t *fd;
 
+#if defined(_DEBUG)
   if (!fs_searchpaths)
   {
     Com_Error(ERR_FATAL, "Filesystem call made without initialization");
   }
+#endif
 
   if (!filename || !*filename)
   {
@@ -1539,10 +1530,12 @@ FS_FOpenFileAppend(const qchar *filename)
   fileHandleData_t *fd;
   fileHandle_t f;
 
+#if defined(_DEBUG)
   if (!fs_searchpaths)
   {
     Com_Error(ERR_FATAL, "Filesystem call made without initialization");
   }
+#endif
 
   if (!*filename)
   {
@@ -1778,11 +1771,17 @@ FS_RestorePure(void)
 }
 
 static qint
-FS_OpenFileInPak(fileHandle_t *file, pack_t *pak, fileInPack_t *pakFile, qbool uniqueFILE)
+FS_OpenFileInPak(fileHandle_t *file, pack_t *pak, const fileInPack_t *pakFile, qbool uniqueFILE)
 {
   fileHandleData_t *f;
   unz_s *zfi;
   FILE *temp;
+
+  if (!file)
+  {
+    //just wants to see if file is there
+    return pakFile->size;
+  }
 
   //mark the pak as having been referenced and mark specifics on cgame and ui
   //these are loaded from all pk3s
@@ -1817,9 +1816,9 @@ FS_OpenFileInPak(fileHandle_t *file, pack_t *pak, fileInPack_t *pakFile, qbool u
 
     if (!pak->handle)
     {
-      Com_Printf(S_COLOR_RED "Error opening %s@%s\n", pak->pakBasename, pakFile->name);
+      Com_Printf(S_COLOR_ERROR "Error opening %s@%s\n", pak->pakBasename, pakFile->name);
       *file = FS_INVALID_HANDLE;
-      return qfalse;
+      return -1;
     }
   }
 
@@ -1830,9 +1829,9 @@ FS_OpenFileInPak(fileHandle_t *file, pack_t *pak, fileInPack_t *pakFile, qbool u
 
     if (temp == NULL)
     {
-      Com_Printf(S_COLOR_RED "Couldn't reopen %s", pak->pakFilename);
+      Com_Printf(S_COLOR_ERROR "Couldn't reopen %s", pak->pakFilename);
       *file = FS_INVALID_HANDLE;
-      return qfalse;
+      return -1;
     }
   }
   else
@@ -1902,6 +1901,69 @@ FS_OpenFileInPak(fileHandle_t *file, pack_t *pak, fileInPack_t *pakFile, qbool u
   return zfi->cur_file_info.uncompressed_size;
 }
 
+
+static qint
+FS_OpenFileInDir(fileHandle_t *file, const directory_t *dir, const qchar *filename)
+{
+  fileHandleData_t *f;
+  qchar *netpath;
+  FILE *temp;
+
+  netpath = FS_BuildOSPath(dir->path, dir->gamedir, filename);
+  temp = Sys_FOpen(netpath, "rb");
+
+  if (temp == NULL)
+  {
+    return -1;
+  }
+
+  if (file == NULL)
+  {
+    //just wants to see if file is there
+    const qint length = FS_FileLength(temp);
+
+    fclose(temp);
+    return length;
+  }
+
+  *file = FS_HandleForFile();
+  f = &fsh[*file];
+  FS_InitHandle(f);
+
+  f->handleFiles.file.o = temp;
+  Q_strncpyz(f->name, filename, sizeof(f->name));
+  f->zipFile = qfalse;
+
+  if (fs_debug->integer)
+  {
+    Com_Printf("FS_FOpenFileRead: %s (found in '%s/%s')\n", filename, dir->path, dir->gamedir);
+  }
+
+  return FS_FileLength(f->handleFiles.file.o);
+}
+
+
+/*
+============
+FS_BannedPakFile
+
+Check if file should NOT be loaded from pk3 or pk3dir archives
+============
+*/
+static qbool
+FS_BannedPakFile(const qchar *filename)
+{
+  if (!strcmp(filename, "autoexec.cfg") || !strcmp(filename, Q3CONFIG_CFG))
+  {
+    return qtrue;
+  }
+  else
+  {
+    return qfalse;
+  }
+}
+
+
 /*
 ===========
 FS_FOpenFileRead
@@ -1912,25 +1974,22 @@ Used for streaming data out of either a
 separate file or a ZIP file.
 ===========
 */
-extern qbool com_fullyInitialized;
-
 qint
 FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
 {
   const searchpath_t *search;
   pack_t *pak;
   fileInPack_t *pakFile;
-  directory_t *dir;
   long hash;
   long fullHash;
-  FILE *temp;
   qint length;
-  fileHandleData_t *f;
 
+#if defined(_DEBUG)
   if (!fs_searchpaths)
   {
     Com_Error(ERR_FATAL, "Filesystem call made without initialization");
   }
+#endif
 
   if (!filename)
   {
@@ -1956,65 +2015,9 @@ FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
     return -1;
   }
 
-  //we will calculate full hash only once then just mask it by correct pack->hashSize
+  //we will calculate full hash only once then just mask it by current pack->hashSize
   //we can do that as long as we know properties of our hash function
   fullHash = FS_HashFileName(filename, 0U);
-
-  if (file == NULL)
-  {
-    //just wants to see if file is there
-    for(search = fs_searchpaths;search;search = search->next)
-    {
-      //is the element a pak file?
-      if (search->pack && search->pack->hashTable[(hash = fullHash & (search->pack->hashSize - 1))])
-      {
-        //skip non-pure files
-        if (!FS_PakIsPure(search->pack))
-        {
-          continue;
-        }
-
-        //look through all the pak file elements
-        pak = search->pack;
-        pakFile = pak->hashTable[hash];
-
-        do
-        {
-          //case and separator insensitive comparisons
-          if (!FS_FilenameCompare(pakFile->name, filename))
-          {
-            //found it!
-            return pakFile->size;
-          }
-
-          pakFile = pakFile->next;
-        }
-        while(pakFile != NULL);
-      }
-      else if (search->dir && search->policy != DIR_DENY)
-      {
-        qchar *netpath;
-
-        if (search->policy != DIR_STATIC && FS_BannedPakFile(filename))
-        {
-          continue;
-        }
-
-        dir = search->dir;
-        netpath = FS_BuildOSPath(dir->path, dir->gamedir, filename);
-        temp = Sys_FOpen(netpath, "rb");
-
-        if (temp)
-        {
-          length = FS_FileLength(temp);
-          fclose(temp);
-          return length;
-        }
-      }
-    }
-
-    return qfalse;
-  }
 
   //
   //search through the path, one element at a time
@@ -2040,7 +2043,12 @@ FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
         if (!FS_FilenameCompare(pakFile->name, filename))
         {
           //found it!
-          return FS_OpenFileInPak(file, pak, pakFile, uniqueFILE);
+          length = FS_OpenFileInPak(file, pak, pakFile, uniqueFILE);
+
+          if (length != -1)
+          {
+            return length;
+          }
         }
 
         pakFile = pakFile->next;
@@ -2049,40 +2057,20 @@ FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
     }
     else if (search->dir && search->policy != DIR_DENY)
     {
-      qchar *netpath;
-
       if (search->policy != DIR_STATIC && FS_BannedPakFile(filename))
       {
         continue;
       }
 
       //check a file in the directory tree
-      dir = search->dir;
+      length = FS_OpenFileInDir(file, search->dir, filename);
 
-      netpath = FS_BuildOSPath(dir->path, dir->gamedir, filename);
-
-      temp = Sys_FOpen(netpath, "rb");
-
-      if (temp == NULL)
+      if (length != -1)
       {
-        continue;
+        //found it!
+        return length;
       }
-
-      *file = FS_HandleForFile();
-      f = &fsh[*file];
-      FS_InitHandle(f);
-
-      f->handleFiles.file.o = temp;
-      Q_strncpyz(f->name, filename, sizeof(f->name));
-      f->zipFile = qfalse;
-
-      if (fs_debug->integer)
-      {
-        Com_Printf("FS_FOpenFileRead: %s (found in '%s/%s')\n", filename, dir->path, dir->gamedir);
-      }
-
-      return FS_FileLength(f->handleFiles.file.o);
-    }	
+    }
   }
 
 #if defined(FS_MISSING)
@@ -2091,8 +2079,14 @@ FS_FOpenFileRead(const qchar *filename, fileHandle_t *file, qbool uniqueFILE)
     fprintf(missingFiles, "%s\n", filename);
   }
 #endif
-  *file = FS_INVALID_HANDLE;
-  return -1;
+
+  if (file != NULL)
+  {
+    *file = FS_INVALID_HANDLE;
+    return -1;
+  }
+
+  return qfalse;
 }
 
 /*
