@@ -281,6 +281,7 @@ static qint GLW_SetMode( qint mode, const qchar *modeFS, qbool fullscreen, qbool
 
 	if ( SDL_window != NULL )
 	{
+		IN_Shutdown();
 		SDL_GetWindowPosition( SDL_window, &x, &y );
 		Com_DPrintf( "Existing window at %dx%d before being destroyed\n", x, y );
 		SDL_DestroyWindow( SDL_window );
