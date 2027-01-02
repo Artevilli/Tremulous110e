@@ -114,7 +114,7 @@ VM_FindMOps(instruction_t *buf, qint instructionCount)
 
     if (op0 == OP_LOCAL)
     {
-      if ((ci + 1)->op == OP_LOAD4 && (ci + 2)->op == OP_CONST)
+      if ((ci + 1)->op == OP_LOAD4 && (ci + 2)->op == OP_CONST && !VM_JUsed(ci + 1, 2))
       {
         ci->op = MOP_LOCAL_LOAD4_CONST;
         ci += 3;
@@ -122,7 +122,7 @@ VM_FindMOps(instruction_t *buf, qint instructionCount)
         continue;
       }
 
-      if ((ci + 1)->op == OP_LOAD4)
+      if ((ci + 1)->op == OP_LOAD4 && !(ci + 1)->jused)
       {
         ci->op = MOP_LOCAL_LOAD4;
         ci += 2;
@@ -130,7 +130,7 @@ VM_FindMOps(instruction_t *buf, qint instructionCount)
         continue;
       }
 
-      if ((ci + 1)->op == OP_LOCAL && (ci + 2)->op == OP_LOAD4)
+      if ((ci + 1)->op == OP_LOCAL && (ci + 2)->op == OP_LOAD4 && !VM_JUsed(ci + 1, 2))
       {
         ci->op = MOP_LOCAL_LOCAL_LOAD4;
         ci += 3;
@@ -138,7 +138,7 @@ VM_FindMOps(instruction_t *buf, qint instructionCount)
         continue;
       }
 
-      if ((ci + 1)->op == OP_LOCAL)
+      if ((ci + 1)->op == OP_LOCAL && !(ci + 1)->jused)
       {
         ci->op = MOP_LOCAL_LOCAL;
         ci += 2;

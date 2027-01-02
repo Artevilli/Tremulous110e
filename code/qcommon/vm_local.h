@@ -276,6 +276,9 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
 void
 VM_ReplaceInstructions(vm_t *vm, instruction_t *buf);
 
+qbool
+VM_JUsed(const instruction_t *base, qint count);
+
 #define JUMP (BIT(0))
 #define FPU (BIT(1))
 

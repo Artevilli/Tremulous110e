@@ -422,7 +422,7 @@ copied out.
 =================
 */
 qbool Netchan_Process( netchan_t *chan, msg_t *msg ) {
-	qint			sequence;
+	qint			sequence, sequenceDiff;
 	qint			fragmentStart, fragmentLength;
 	qbool	fragmented;
 
@@ -481,10 +481,12 @@ qbool Netchan_Process( netchan_t *chan, msg_t *msg ) {
 		}
 	}
 
+	sequenceDiff = sequence - chan->incomingSequence;
+
 	//
 	// discard out of order or duplicated packets
 	//
-	if ( sequence - chan->incomingSequence <= 0 ) {
+	if ( sequenceDiff <= 0 || sequenceDiff > (1<<16) ) {
 		if ( showdrop->integer || showpackets->integer ) {
 			Com_Printf( "%s:Out of order packet %i at %i\n"
 				, NET_AdrToString( &chan->remoteAddress )
@@ -497,7 +499,7 @@ qbool Netchan_Process( netchan_t *chan, msg_t *msg ) {
 	//
 	// dropped packets don't keep the message from being used
 	//
-	chan->dropped = sequence - (chan->incomingSequence+1);
+	chan->dropped = sequenceDiff - 1;
 	if ( chan->dropped > 0 ) {
 		if ( showdrop->integer || showpackets->integer ) {
 			Com_Printf( "%s:Dropped %i packets at %i\n"

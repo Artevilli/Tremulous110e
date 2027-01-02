@@ -1247,6 +1247,28 @@ VM_FindLocal(int32_t addr, const instruction_t *buf, const instruction_t *end, i
 
 /*
 =================
+VM_Jused
+=================
+*/
+qbool
+VM_JUsed(const instruction_t *base, qint count)
+{
+  qint i;
+
+  for(i = 0;i < count;i++)
+  {
+    if (base[i].jused)
+    {
+      return qtrue;
+    }
+  }
+
+  return qfalse;
+}
+
+
+/*
+=================
 VM_Fixup
 
 Do some corrections to fix known Q3LCC flaws
@@ -1266,7 +1288,7 @@ VM_Fixup(instruction_t *buf, qint instructionCount)
     if (i->op == OP_LOCAL)
     {
       //skip useless sequences
-      if ((i + 1)->op == OP_LOCAL && (i + 0)->value == (i + 1)->value && (i + 2)->op == OP_LOAD4 && (i + 3)->op == OP_STORE4)
+      if ((i + 1)->op == OP_LOCAL && (i + 0)->value == (i + 1)->value && (i + 2)->op == OP_LOAD4 && (i + 3)->op == OP_STORE4 && !VM_JUsed(i + 1, 3))
       {
         VM_IgnoreInstructions(i, 4);
         i += 4;
@@ -1275,7 +1297,7 @@ VM_Fixup(instruction_t *buf, qint instructionCount)
       }
 
       //[0]OP_LOCAL + [1]OP_CONST + [2]OP_CALL + [3]OP_STORE4
-      if ((i + 1)->op == OP_CONST && (i + 2)->op == OP_CALL && (i + 3)->op == OP_STORE4 && !(i + 4)->jused)
+      if ((i + 1)->op == OP_CONST && (i + 2)->op == OP_CALL && (i + 3)->op == OP_STORE4 && !VM_JUsed(i + 1, 7))
       {
         //[4]OP_CONST|OP_LOCAL (dest) + [5]OP_LOCAL(temp) + [6]OP_LOAD4 + [7]OP_STORE4
         if ((i + 4)->op == OP_CONST || (i + 4)->op == OP_LOCAL)
@@ -1326,7 +1348,7 @@ VM_Fixup(instruction_t *buf, qint instructionCount)
 
     if (i->op == OP_LEAVE && !i->endp)
     {
-      if (!(i + 1)->jused && (i + 1)->op == OP_CONST && (i + 2)->op == OP_JUMP)
+      if ((i + 1)->op == OP_CONST && (i + 2)->op == OP_JUMP && !VM_JUsed(i + 1, 2))
       {
         qint v = (i + 1)->value;
 
@@ -1346,7 +1368,7 @@ VM_Fixup(instruction_t *buf, qint instructionCount)
     //...
     //n + x: label2:
     //NOTE: this transform is not suitable for FP to handle NaNs
-    if ((ops[i->op].flags & (JUMP | FPU)) == JUMP && !(i + 1)->jused && (i + 1)->op == OP_CONST && (i + 2)->op == OP_JUMP)
+    if ((ops[i->op].flags & (JUMP | FPU)) == JUMP && (i + 1)->op == OP_CONST && (i + 2)->op == OP_JUMP && !VM_JUsed(i + 1, 2))
     {
       if (i->value == n + 3 && (i + 1)->value >= n + 3)
       {
@@ -1360,7 +1382,7 @@ VM_Fixup(instruction_t *buf, qint instructionCount)
     }
 
     //OP_LOAD1|OP_LOAD2 + OP_SEX8|OP_SEX16 + OP_CONST(0) + OP_EQ|OP_NE -> ignore OP_SEX8|OP_SEX16
-    if ((i->op == OP_LOAD1 && (i + 1)->op == OP_SEX8) || (i->op == OP_LOAD2 && (i + 1)->op == OP_SEX16))
+    if (((i->op == OP_LOAD1 && (i + 1)->op == OP_SEX8) || (i->op == OP_LOAD2 && (i + 1)->op == OP_SEX16)) && !VM_JUsed(i + 1, 3))
     {
       if ((i + 2)->op == OP_CONST && (i + 2)->value == 0)
       {
@@ -1377,7 +1399,7 @@ VM_Fixup(instruction_t *buf, qint instructionCount)
     //local = func(); return loacl -> return func(), assume that local is not used/referenced afterwards
     if ((i + 1)->op == OP_CONST && (i + 2)->op == OP_CALL && (i + 3)->op == OP_STORE4 && (i + 4)->op == OP_LOCAL && (i + 5)->op == OP_LOAD4 && (i + 6)->op == OP_LEAVE)
     {
-      if (i->value == (i + 4)->value && !(i + 4)->jused)
+      if (i->value == (i + 4)->value && !VM_JUsed(i + 1, 6))
       {
         (i + 0)->op = OP_IGNORE;
         (i + 0)->value = 0;
@@ -1499,7 +1521,7 @@ VM_LoadInstructions(const byte *code_pos, qint codeLength, qint instructionCount
 
 
 static qbool
-safe_address(instruction_t *ci, instruction_t *proc, qint dataLength)
+safe_address(const instruction_t *ci, const instruction_t *proc, qint dataLength)
 {
   if (ci->op == OP_LOCAL)
   {
@@ -1539,6 +1561,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
 {
   static qchar errBuf[128];
   instruction_t *opStackPtr[PROC_OPSTACK_SIZE + 1];
+  instruction_t dummy;
   qint i;
   qint m;
   qint n;
@@ -1561,7 +1584,14 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
   unsafe_stores = 0;
   op1 = OP_UNDEF;
   proc = NULL;
-  Com_Memset(opStackPtr, 0, sizeof(opStackPtr));
+
+  Com_Memset(&dummy, 0x0, sizeof(dummy));
+  dummy.endp = dummy.jused = 1;
+
+  for(i = 0;i < ARRAY_LEN(opStackPtr);i++)
+  {
+    opStackPtr[i] = &dummy;
+  }
 
   startp = 0;
   endp = instructionCount - 1;
@@ -1578,7 +1608,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
     if (m >= 0)
     {
       //do some FPU type promotion for more efficient loads
-      if (ci->fpu && ci->op != OP_CVIF && opStackPtr[opStack / 4])
+      if (ci->fpu && ci->op != OP_CVIF)
       {
         opStackPtr[opStack / 4]->fpu = 1;
       }
@@ -1591,27 +1621,13 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
       {
         if (m <= -8)
         {
-          if (opStackPtr[opStack / 4 + 1])
-          {
-            opStackPtr[opStack / 4 + 1]->fpu = 1;
-          }
-
-          if (opStackPtr[opStack / 4 + 2])
-          {
-            opStackPtr[opStack / 4 + 2]->fpu = 1;
-          }
+          opStackPtr[opStack / 4 + 1]->fpu = 1;
+          opStackPtr[opStack / 4 + 2]->fpu = 1;
         }
         else
         {
-          if (opStackPtr[opStack / 4 + 0])
-          {
-            opStackPtr[opStack / 4 + 0]->fpu = 1;
-          }
-
-          if (opStackPtr[opStack / 4 + 1])
-          {
-            opStackPtr[opStack / 4 + 1]->fpu = 1;
-          }
+          opStackPtr[opStack / 4 + 0]->fpu = 1;
+          opStackPtr[opStack / 4 + 1]->fpu = 1;
         }
       }
       else
@@ -1887,6 +1903,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
 
           //mark jump target
           buf[v].jused = 1;
+          ci->safe = 1; //can be rejected later at jused[] scan
         }
       }
 
@@ -1930,6 +1947,8 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
           sprintf(errBuf, "bad %s address %i at %i", opname[ci->op], v, i);
           return errBuf;
         }
+
+        (ci + 1)->safe = 1; //can be rejected later at jused[] scan
       }
 
       continue;
@@ -1958,6 +1977,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
         return errBuf;
       }
 
+      ci->safe = 1; //can be rejected later at jused[] scan
       continue;
     }
 
@@ -1971,24 +1991,25 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
         return errBuf;
       }
 
+      ci->safe = 1; //can be rejected later at jused[] scan
       continue;
     }
 
     if (ci->op == OP_STORE4 || ci->op == OP_STORE2 || ci->op == OP_STORE1)
     {
-      instruction_t *x = opStackPtr[opStack / 4 + 1];
+      const instruction_t *addr = opStackPtr[opStack / 4 + 1];
 
-      if (x && (x->op == OP_CONST || x->op == OP_LOCAL))
+      if (addr->op == OP_CONST || addr->op == OP_LOCAL)
       {
-        if (safe_address(x, proc, dataLength))
+        if (safe_address(addr, proc, dataLength))
         {
-          ci->safe = 1;
+          ci->safe = 1; //can be rejected later at jused[] scan
           safe_stores++;
           continue;
         }
         else
         {
-          sprintf(errBuf, "bad %s address %i at %i", opname[ci->op], x->value, (qint)(x - buf));
+          sprintf(errBuf, "bad %s address %i at %i", opname[ci->op], addr->value, (qint)(addr - buf));
           return errBuf;
         }
       }
@@ -2001,7 +2022,6 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
     {
       instruction_t *src = opStackPtr[opStack / 4 + 2];
       instruction_t *dst = opStackPtr[opStack / 4 + 1];
-      qint safe = 0;
 
       v = ci->value;
 
@@ -2011,7 +2031,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
         return errBuf;
       }
 
-      if (src && (src->op == OP_LOCAL || src->op == OP_CONST))
+      if (src->op == OP_LOCAL || src->op == OP_CONST)
       {
         if (!safe_address(src, proc, dataLength))
         {
@@ -2019,11 +2039,10 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
           return errBuf;
         }
 
-        src->safe = 1;
-        safe++;
+        src->safe = 1; //can be rejected later at jused[] scan
       }
 
-      if (dst && (dst->op == OP_LOCAL || dst->op == OP_CONST))
+      if (dst->op == OP_LOCAL || dst->op == OP_CONST)
       {
         if (!safe_address(dst, proc, dataLength))
         {
@@ -2031,13 +2050,7 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
           return errBuf;
         }
 
-        dst->safe = 1;
-        safe++;
-      }
-
-      if (safe == 2)
-      {
-        ci->safe = 1;
+        dst->safe = 1; //can be rejected later at jused[] scan
       }
     }
 
@@ -2066,13 +2079,13 @@ VM_CheckInstructions(instruction_t *buf, qint instructionCount, const int32_t *j
 
       if (n < 0 || n >= instructionCount)
       {
-        Com_Printf(S_COLOR_YELLOW "jump target %i set on instruction %i that is out of range [0..%i]", i, n, instructionCount - 1);
+        Com_Printf(S_COLOR_WARNING "jump target %i set on instruction %i that is out of range [0..%i]", i, n, instructionCount - 1);
         break;
       }
 
       if (buf[n].opStack != 0)
       {
-        Com_Printf(S_COLOR_YELLOW "jump target %i set on instruction %i (%s) with bad opStack %i\n", i, n, opname[buf[n].op], buf[n].opStack);
+        Com_Printf(S_COLOR_WARNING "jump target %i set on instruction %i (%s) with bad opStack %i\n", i, n, opname[buf[n].op], buf[n].opStack);
         break;
       }
     }
