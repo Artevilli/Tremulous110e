@@ -480,22 +480,35 @@ SV_AddEntitiesVisibleFromPoint(const vec3_t origin, clientSnapshot_t *frame, sna
     //check overflow clusters that coudln't be stored
     if (i == svEnt->numClusters)
     {
-      if (svEnt->lastCluster)
+      if (svEnt->lastCluster > 0)
       {
-        for(;l <= svEnt->lastCluster;l++)
+        //large brush models (e.g. middle double doors on q3tourney4, issue #496)
+        //relay on the original overflow quirk to be sent outside PVS so their
+        //sounds can be heard through floors; keep sending them on cluster overflow.
+        if (!ent->r.bmodel)
         {
-          if (bitvector[l >> 3] & UBIT(l & 7))
-          {
-            break;
-          }
-        }
+          qint end = svEnt->lastCluster;
 
-        //Suggested solution "if (l > svEnt->lastCluster)" brings PVS regression on middle double doors on q3tourney4, see issue #496:
-        //Entities that overflow MAX_ENT_CLUSTERS were usually sent even when no cluster was visible, because l ends at lastCluster + 1.
-        //Large doors relied on that to be heard from outside the PVS
-        if (l == svEnt->lastCluster)
-        {
-          continue; //not visible
+          if (l > end)
+          {
+            qint tmp = l;
+
+            l = end;
+            end = tmp;
+          }
+
+          for(;l <= end;l++)
+          {
+            if (bitvector[l >> 3] & UBIT(l & 7))
+            {
+              break;
+            }
+          }
+
+          if (l > end)
+          {
+            continue; //not visible
+          }
         }
       }
       else
