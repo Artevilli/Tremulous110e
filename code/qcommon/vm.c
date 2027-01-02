@@ -2152,6 +2152,22 @@ __noJTS:
 }
 
 
+//qtrue if the instructions leave the opStack balanced
+static qbool
+VM_IsBalanced(const instruction_t *buf, qint count)
+{
+  qint i;
+  qint opStack = 0;
+
+  for(i = 0;i < count;i++)
+  {
+    opStack += ops[buf[i].op].stack;
+  }
+
+  return (opStack == 0) ? qtrue:qfalse;
+}
+
+
 /*
 =================
 VM_ReplaceInstructions
@@ -2214,7 +2230,7 @@ VM_ReplaceInstructions(vm_t *vm, instruction_t *buf)
     {
       ip = buf + 235;
 
-      if (ip->value == 70943)
+      if (ip->value == 70943 && VM_IsBalanced(ip, 8))
       {
         VM_IgnoreInstructions(ip, 8);
       }
@@ -2254,7 +2270,7 @@ VM_ReplaceInstructions(vm_t *vm, instruction_t *buf)
     {
       ip = buf + 60150;
 
-      if (ip[0].op == OP_LOCAL && ip[0].value == 28 && ip[1].op == OP_LOAD4 && ip[2].op == OP_ARG && ip[3].value == 124325)
+      if (ip[0].op == OP_LOCAL && ip[0].value == 28 && ip[1].op == OP_LOAD4 && ip[2].op == OP_ARG && ip[3].value == 124325 && VM_IsBalanced(ip, 6) && VM_IsBalanced(buf + 60438, 6))
       {
         VM_IgnoreInstructions(ip, 6);
         ip = buf + 60438;
